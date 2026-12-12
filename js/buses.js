@@ -1,302 +1,411 @@
 
 /* =====================================================
-   VRS ROUTE GUIDER - LIVE BMTC BUSES
-   Bengaluru live bus positions
+   VRS ROUTE GUIDER - LIVE BMTC BUS MARKERS
    ===================================================== */
 
-const VRS_LIVE_BUS_API =
+const VRS_BUS_API =
   "https://api.reclaim.city/transit/v1/buses";
 
-const VRS_BUS_REFRESH_MS = 20000;
+const VRS_BUS_REFRESH_MS = 15000;
 
-let vrsLiveBusMarkers = new Map();
-let vrsLiveBusTimer = null;
-let vrsSelectedBusRoutes = [];
-let vrsLastBusUpdate = null;
+let vrsBusMarkers = new Map();
+let vrsBusData = new Map();
+let vrsActiveRoutes = [];
+let vrsSelectedBusId = null;
+let vrsBusRefreshTimer = null;
 
-function vrsCreateBusMarker(bus, mapCoordinates) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "vrs-bus-marker";
-
-  const busIcon = document.createElement("div");
-  busIcon.className = "vrs-bus-icon";
-  busIcon.textContent = "🚌";
-
-  const label = document.createElement("div");
-  label.className = "vrs-bus-label";
-  label.textContent = bus.route || bus.vehicle || "BMTC";
-
-  wrapper.appendChild(busIcon);
-  wrapper.appendChild(label);
-
-  const bearing = Number(bus.bearing || 0);
-  busIcon.style.transform = `rotate(${bearing}deg)`;
-
-  const popupContent = document.createElement("div");
-  popupContent.style.cssText =
-    "font-family:Arial;min-width:150px;color:#10213a";
-
-  const heading = document.createElement("strong");
-  heading.textContent = "BMTC " + (bus.route || "Bus");
-
-  const vehicle = document.createElement("p");
-  vehicle.textContent = "Vehicle: " + (bus.vehicle || "Not available");
-
-  const age = document.createElement("p");
-  age.textContent = "GPS age: " + (bus.ageText || "Unknown");
-
-  popupContent.append(heading, vehicle, age);
-
-  const marker = new maplibregl.Marker({
-    element: wrapper,
-    anchor: "center"
-  })
-    .setLngLat(mapCoordinates)
-    .setPopup(new maplibregl.Popup({ offset: 20 }).setDOMContent(popupContent))
-    .addTo(vrsMap);
-
-  return marker;
+function vrsSetMapStatus(message) {
+  const element = document.getElementById("mapStatus");
+  if (element) element.textContent = message;
 }
 
-function vrsExtractRouteNumbers(options) {
-  const routes = new Set();
+function vrsBusSvg() {
+  return `
+  <svg viewBox="0 0 90 72" aria-hidden="true">
+    <defs>
+      <linearGradient id="busTop" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#8dc8ff"/>
+        <stop offset="1" stop-color="#2772d8"/>
+      </linearGradient>
+      <linearGradient id="busSide" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#1452a2"/>
+        <stop offset="1" stop-color="#0b3473"/>
+      </linearGradient>
+    </defs>
 
-  (options || []).forEach(option => {
-    (option.legs || []).forEach(leg => {
-      if (leg.bus) routes.add(String(leg.bus).trim());
-    });
-  });
+    <!-- Shadow -->
+    <path d="M13 22 L58 5 L82 17 L37 38 Z"
+      fill="#15243a" opacity=".35"/>
 
-  return [...routes].filter(Boolean);
+    <!-- Main body side -->
+    <path d="M13 17 L56 1 L78 12 L35 29 Z"
+      fill="url(#busTop)" stroke="#e7f3ff" stroke-width="1.5"/>
+
+    <!-- Front face -->
+    <path d="M35 29 L78 12 L78 42 L35 59 Z"
+      fill="url(#busSide)" stroke="#d6eaff" stroke-width="1.5"/>
+
+    <!-- Left side -->
+    <path d="M13 17 L35 29 L35 59 L13 46 Z"
+      fill="#2567b8" stroke="#d6eaff" stroke-width="1.5"/>
+
+    <!-- Roof windows -->
+    <path d="M20 17 L54 5 L69 12 L35 25 Z"
+      fill="#d5f0ff" stroke="#4d8bc9" stroke-width="1.2"/>
+
+    <!-- Roof dividers -->
+    <path d="M37 11 L51 19 M49 7 L64 14"
+      stroke="#5482ae" stroke-width="1.5"/>
+
+    <!-- Front windshield -->
+    <path d="M41 31 L72 19 L72 32 L41 45 Z"
+      fill="#a9dcff" stroke="#e7f3ff" stroke-width="1.3"/>
+
+    <!-- Front lights -->
+    <path d="M38 49 L44 47 L44 52 L38 55 Z" fill="#ffe9a6"/>
+    <path d="M68 37 L74 34 L74 39 L68 42 Z" fill="#ffe9a6"/>
+
+    <!-- Wheels -->
+    <path d="M17 44 L24 48 L24 55 L17 51 Z" fill="#101827"/>
+    <path d="M62 48 L69 44 L69 51 L62 55 Z" fill="#101827"/>
+
+    <!-- Front bumper -->
+    <path d="M35 54 L78 37 L78 43 L35 60 Z"
+      fill="#dceaff"/>
+  </svg>`;
+}
+
+function vrsExtractBuses(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data.buses)) return data.buses;
+  if (Array.isArray(data.vehicles)) return data.vehicles;
+  if (Array.isArray(data.results)) return data.results;
+  if (Array.isArray(data.data)) return data.data;
+  if (Array.isArray(data.features)) {
+    return data.features.map(feature => ({
+      ...feature.properties,
+      coordinates: feature.geometry?.coordinates
+    }));
+  }
+  return [];
 }
 
 function vrsNormalizeBus(raw, requestedRoute) {
-  const position = raw.position || raw;
-  const trip = raw.trip || raw.tripDescriptor || {};
+  const coordinates = raw.coordinates || raw.position?.coordinates;
 
-  const latitude = Number(
-    position.latitude ?? raw.lat ?? raw.latitude
+  const lat = Number(
+    raw.latitude ??
+    raw.lat ??
+    raw.position?.latitude ??
+    coordinates?.[1]
   );
 
-  const longitude = Number(
-    position.longitude ?? raw.lon ?? raw.lng ?? raw.longitude
+  const lon = Number(
+    raw.longitude ??
+    raw.lon ??
+    raw.lng ??
+    raw.position?.longitude ??
+    coordinates?.[0]
   );
 
   if (
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude) ||
-    latitude < 12.0 ||
-    latitude > 13.5 ||
-    longitude < 76.5 ||
-    longitude > 78.5
-  ) {
-    return null;
-  }
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    lat < 12 ||
+    lat > 13.5 ||
+    lon < 76.5 ||
+    lon > 78.5
+  ) return null;
 
-  const vehicleData = raw.vehicle || raw.vehicleInfo || {};
+  const vehicle = raw.vehicle || {};
 
-  const route =
+  const route = String(
     raw.route ||
     raw.route_number ||
     raw.routeNumber ||
     raw.route_short_name ||
-    trip.route_id ||
-    trip.routeId ||
-    requestedRoute;
+    raw.working ||
+    requestedRoute
+  );
 
-  const timestamp =
-    Number(raw.timestamp || raw.fix || raw.position_timestamp || 0);
+  const timestamp = Number(
+    raw.timestamp ||
+    raw.fix ||
+    raw.position_timestamp ||
+    0
+  );
 
   const ageSeconds = timestamp
     ? Math.max(0, Math.floor(Date.now() / 1000 - timestamp))
-    : null;
+    : (raw.age_seconds ?? raw.fix_age_s ?? null);
 
   return {
     id: String(
       raw.id ||
       raw.vehicle_id ||
       raw.vehicleId ||
-      vehicleData.id ||
-      vehicleData.label ||
-      `${route}-${latitude}-${longitude}`
+      raw.registration ||
+      raw.label ||
+      vehicle.id ||
+      `${route}-${lat}-${lon}`
     ),
-    route: String(route || requestedRoute),
+    route,
+    lat,
+    lon,
+    bearing: Number(
+      raw.bearing ??
+      raw.position?.bearing ??
+      raw.heading ??
+      0
+    ),
     vehicle: String(
       raw.vehicle_number ||
       raw.registration ||
       raw.label ||
-      vehicleData.label ||
-      vehicleData.id ||
-      "Unknown"
+      vehicle.label ||
+      vehicle.id ||
+      "Not available"
     ),
-    latitude,
-    longitude,
-    bearing: Number(position.bearing ?? raw.bearing ?? 0),
-    ageSeconds,
-    ageText: ageSeconds === null
-      ? "Not provided"
-      : ageSeconds < 60
-        ? ageSeconds + " seconds"
-        : Math.floor(ageSeconds / 60) + " minutes"
+    service: String(raw.service || raw.service_type || "BMTC"),
+    ageSeconds
   };
 }
 
-function vrsFindBusRecords(data) {
-  if (Array.isArray(data)) return data;
+function vrsMakeBusMarker(bus) {
+  const element = document.createElement("div");
+  element.className = "vrs-bus-marker";
+  element.dataset.busId = bus.id;
 
-  if (Array.isArray(data.buses)) return data.buses;
-  if (Array.isArray(data.vehicles)) return data.vehicles;
-  if (Array.isArray(data.results)) return data.results;
-  if (Array.isArray(data.data)) return data.data;
+  const model = document.createElement("div");
+  model.className = "vrs-bus-model";
+  model.innerHTML = vrsBusSvg();
+  model.style.transform = `rotate(${bus.bearing}deg)`;
 
-  // Some GTFS-Realtime JSON responses use entity[].vehicle.
-  if (Array.isArray(data.entity)) {
-    return data.entity
-      .filter(item => item.vehicle)
-      .map(item => item.vehicle);
-  }
+  const number = document.createElement("div");
+  number.className = "vrs-bus-number";
+  number.textContent = bus.route;
 
-  return [];
-}
+  element.append(model, number);
 
-async function vrsFetchBusesForRoute(route) {
-  const params = new URLSearchParams({
-    system: "bmtc",
-    route
+  element.addEventListener("click", () => {
+    vrsSelectBus(bus.id);
   });
 
-  const response = await fetch(
-    VRS_LIVE_BUS_API + "?" + params.toString()
-  );
+  return new maplibregl.Marker({
+    element,
+    anchor: "center"
+  })
+    .setLngLat([bus.lon, bus.lat])
+    .addTo(vrsMap);
+}
+
+function vrsUpdateBusMarker(bus) {
+  const marker = vrsBusMarkers.get(bus.id);
+
+  if (!marker) {
+    vrsBusMarkers.set(bus.id, vrsMakeBusMarker(bus));
+    return;
+  }
+
+  marker.setLngLat([bus.lon, bus.lat]);
+
+  const element = marker.getElement();
+  const model = element.querySelector(".vrs-bus-model");
+
+  if (model) {
+    model.style.transform = `rotate(${bus.bearing}deg)`;
+  }
+
+  const number = element.querySelector(".vrs-bus-number");
+  if (number) number.textContent = bus.route;
+}
+
+async function vrsLoadRouteBuses(route) {
+  const url = new URL(VRS_BUS_API);
+  url.searchParams.set("system", "bmtc");
+  url.searchParams.set("route", route);
+
+  const response = await fetch(url.toString());
 
   if (!response.ok) {
-    throw new Error(
-      "BMTC live service returned " + response.status
-    );
+    throw new Error(`Route ${route}: HTTP ${response.status}`);
   }
 
   return response.json();
 }
 
-async function vrsRefreshLiveBuses() {
-  if (!vrsSelectedBusRoutes.length) return;
+async function vrsRefreshBuses() {
+  if (!vrsActiveRoutes.length) return;
 
-  const results = await Promise.allSettled(
-    vrsSelectedBusRoutes.map(async route => {
-      const data = await vrsFetchBusesForRoute(route);
-      return { route, data };
-    })
+  const responses = await Promise.allSettled(
+    vrsActiveRoutes.map(async route => ({
+      route,
+      data: await vrsLoadRouteBuses(route)
+    }))
   );
 
-  let successfulRequests = 0;
-  const foundBuses = new Map();
+  const newBuses = new Map();
+  let successCount = 0;
 
-  results.forEach(result => {
+  responses.forEach(result => {
     if (result.status !== "fulfilled") {
-      console.warn("VRS live bus request failed:", result.reason);
+      console.warn("BMTC route bus error:", result.reason);
       return;
     }
 
-    successfulRequests++;
+    successCount++;
 
     const { route, data } = result.value;
-    const records = vrsFindBusRecords(data);
+    const records = vrsExtractBuses(data);
 
     records.forEach(raw => {
       const bus = vrsNormalizeBus(raw, route);
-      if (bus) foundBuses.set(bus.id, bus);
+      if (bus) newBuses.set(bus.id, bus);
     });
   });
 
-  if (!successfulRequests) {
-    vrsShowLiveBusStatus(
-      "Live BMTC data is temporarily unavailable."
-    );
+  if (!successCount) {
+    vrsSetMapStatus("BMTC live bus service unavailable");
     return;
   }
 
-  // Remove buses that no longer appear in the response.
-  for (const [id, marker] of vrsLiveBusMarkers) {
-    if (!foundBuses.has(id)) {
-      marker.remove();
-      vrsLiveBusMarkers.delete(id);
-    }
-  }
-
-  // Create or move the remaining bus markers.
-  foundBuses.forEach(bus => {
-    const coordinates = [bus.longitude, bus.latitude];
-
-    if (vrsLiveBusMarkers.has(bus.id)) {
-      const marker = vrsLiveBusMarkers.get(bus.id);
-      marker.setLngLat(coordinates);
-
-      const element = marker.getElement();
-      const icon = element.querySelector(".vrs-bus-icon");
-
-      if (icon) {
-        icon.style.transform = `rotate(${bus.bearing}deg)`;
-      }
-    } else {
-      const marker = vrsCreateBusMarker(bus, coordinates);
-      vrsLiveBusMarkers.set(bus.id, marker);
-    }
+  newBuses.forEach(bus => {
+    vrsUpdateBusMarker(bus);
   });
 
-  vrsLastBusUpdate = new Date();
-
-  vrsShowLiveBusStatus(
-    foundBuses.size +
-    " live bus(es) found · Updated " +
-    vrsLastBusUpdate.toLocaleTimeString()
-  );
-}
-
-function vrsShowLiveBusStatus(message) {
-  let status = document.getElementById("vrsLiveStatus");
-
-  if (!status) {
-    status = document.createElement("div");
-    status.id = "vrsLiveStatus";
-    status.className = "vrs-live-status";
-
-    const panel = document.getElementById("bmtcResults");
-
-    if (panel) {
-      panel.insertBefore(status, panel.querySelector(".timetable-note"));
+  for (const [id, marker] of vrsBusMarkers) {
+    if (!newBuses.has(id)) {
+      marker.remove();
+      vrsBusMarkers.delete(id);
     }
   }
 
-  status.textContent = "● " + message;
-}
+  vrsBusData = newBuses;
 
-function startVrsLiveBuses(options) {
-  vrsSelectedBusRoutes = vrsExtractRouteNumbers(options);
-
-  // Stop any previous polling.
-  if (vrsLiveBusTimer) {
-    clearInterval(vrsLiveBusTimer);
-    vrsLiveBusTimer = null;
+  if (vrsSelectedBusId && vrsBusData.has(vrsSelectedBusId)) {
+    vrsUpdateSelectedBus();
   }
 
-  // Remove previous bus markers.
-  vrsLiveBusMarkers.forEach(marker => marker.remove());
-  vrsLiveBusMarkers.clear();
+  vrsSetMapStatus(
+    `${newBuses.size} matching BMTC buses · Checked ${new Date().toLocaleTimeString()}`
+  );
+}
 
-  if (!vrsSelectedBusRoutes.length) {
-    vrsShowLiveBusStatus("No bus routes available to track.");
+function vrsStartBusTracking(routes) {
+  vrsActiveRoutes = [...new Set(
+    (routes || []).map(route => String(route).trim()).filter(Boolean)
+  )];
+
+  if (vrsBusRefreshTimer) {
+    clearInterval(vrsBusRefreshTimer);
+  }
+
+  vrsBusMarkers.forEach(marker => marker.remove());
+  vrsBusMarkers.clear();
+  vrsBusData.clear();
+
+  if (!vrsActiveRoutes.length) {
+    vrsSetMapStatus("No matching BMTC route numbers found");
     return;
   }
 
-  vrsShowLiveBusStatus(
-    "Connecting to live BMTC buses for " +
-    vrsSelectedBusRoutes.join(", ")
-  );
+  vrsRefreshBuses();
 
-  vrsRefreshLiveBuses();
-
-  vrsLiveBusTimer = setInterval(
-    vrsRefreshLiveBuses,
+  vrsBusRefreshTimer = setInterval(
+    vrsRefreshBuses,
     VRS_BUS_REFRESH_MS
   );
 }
+
+function vrsSelectBus(id) {
+  const bus = vrsBusData.get(id);
+  if (!bus) return;
+
+  vrsSelectedBusId = id;
+
+  document.querySelectorAll(".vrs-bus-marker").forEach(marker => {
+    marker.classList.toggle(
+      "selected",
+      marker.dataset.busId === id
+    );
+  });
+
+  const panel = document.getElementById("busPanel");
+  panel.classList.add("open");
+  panel.setAttribute("aria-hidden", "false");
+
+  document.getElementById("selectedBusTitle").textContent =
+    "BMTC " + bus.route;
+
+  document.getElementById("selectedBusDirection").textContent =
+    "Live bus information";
+
+  document.getElementById("selectedVehicle").textContent =
+    bus.vehicle;
+
+  document.getElementById("selectedService").textContent =
+    bus.service;
+
+  document.getElementById("selectedGpsAge").textContent =
+    bus.ageSeconds === null
+      ? "Not provided"
+      : bus.ageSeconds < 60
+        ? bus.ageSeconds + " sec"
+        : Math.floor(bus.ageSeconds / 60) + " min";
+
+  document.getElementById("selectedBusStatus").textContent =
+    "Bus selected · Position from BMTC feed";
+
+  document.getElementById("selectedRouteLabel").textContent =
+    bus.route;
+
+  document.getElementById("selectedDirectionShort").textContent =
+    "Loading...";
+
+  vrsMap.flyTo({
+    center: [bus.lon, bus.lat],
+    zoom: Math.max(vrsMap.getZoom(), 14),
+    pitch: 55,
+    duration: 900
+  });
+
+  if (typeof vrsLoadSelectedRoute === "function") {
+    vrsLoadSelectedRoute(bus);
+  }
+}
+
+function vrsUpdateSelectedBus() {
+  const bus = vrsBusData.get(vrsSelectedBusId);
+  if (!bus) return;
+
+  const age = bus.ageSeconds;
+
+  document.getElementById("selectedGpsAge").textContent =
+    age === null
+      ? "Not provided"
+      : age < 60
+        ? age + " sec"
+        : Math.floor(age / 60) + " min";
+
+  document.getElementById("selectedBusStatus").textContent =
+    "Position refreshed from BMTC feed";
+}
+
+function vrsCloseBusPanel() {
+  const panel = document.getElementById("busPanel");
+  panel.classList.remove("open");
+  panel.setAttribute("aria-hidden", "true");
+
+  vrsSelectedBusId = null;
+
+  document.querySelectorAll(".vrs-bus-marker").forEach(marker => {
+    marker.classList.remove("selected");
+  });
+
+  if (typeof vrsClearSelectedRoute === "function") {
+    vrsClearSelectedRoute();
+  }
+}
+
+document.getElementById("closeBusPanel")
+  ?.addEventListener("click", vrsCloseBusPanel);
