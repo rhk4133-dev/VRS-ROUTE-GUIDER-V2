@@ -1,227 +1,312 @@
 
 :root {
-  --navy: #071a35;
-  --navy-light: #10294b;
-  --blue: #1677ff;
-  --red: #d83b50;
-  --white: #ffffff;
-  --muted: #8290a4;
-  --border: #e5eaf2;
+    --navy: #071a35;
+    --blue: #1677ff;
+    --red: #d83b50;
+    --green: #16a36a;
+    --white: #ffffff;
+    --muted: #8290a4;
+    --border: #e5eaf2;
+    --background: #f3f6fa;
 }
 
 * {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
 }
 
 body {
-  font-family: Arial, sans-serif;
-  background: #f3f6fa;
-  color: var(--navy);
+    font-family: Arial, sans-serif;
+    background: var(--background);
+    color: var(--navy);
 }
 
 .topbar {
-  height: 62px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--navy);
-  color: white;
-  position: relative;
-  z-index: 5;
+    height: 62px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--navy);
+    color: white;
+    position: relative;
+    z-index: 5;
 }
 
 .brand {
-  text-decoration: none;
-  color: white;
-  font-size: 19px;
-  font-weight: 800;
+    text-decoration: none;
+    color: white;
+    font-size: 19px;
+    font-weight: 800;
 }
 
 .brand span {
-  color: #559aff;
+    color: #559aff;
 }
 
 .city-label {
-  font-size: 11px;
-  color: #b9d4ff;
-  font-weight: bold;
+    color: #b9d4ff;
+    font-size: 11px;
+    font-weight: bold;
 }
+
+/* HOME PAGE */
 
 .home-page {
-  min-height: 100dvh;
-  overflow: hidden;
+    min-height: 100dvh;
+    overflow-x: hidden;
 }
 
-.home-empty {
-  height: calc(100dvh - 137px);
-  position: relative;
-  background: #f3f6fa;
+.home-content {
+    min-height: calc(100dvh - 137px);
+    padding: 35px 17px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
 }
 
-.home-search,
-.map-search-button {
-  width: 49px;
-  height: 49px;
-  background: var(--red);
-  border: none;
-  border-radius: 13px;
-  color: white;
-  font-size: 29px;
-  cursor: pointer;
-  box-shadow: 0 3px 12px #0003;
+.journey-box {
+    width: 100%;
+    max-width: 520px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 23px 19px;
+    box-shadow: 0 5px 20px #10294b0b;
 }
 
-.home-search {
-  position: absolute;
-  top: 18px;
-  left: 13px;
+.journey-heading h1 {
+    font-size: 23px;
+    color: var(--navy);
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+.journey-heading p {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
 }
 
-.bottom-nav {
-  height: 75px;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  background: white;
-  border-top: 1px solid var(--border);
-  padding-bottom: env(safe-area-inset-bottom);
-  z-index: 10;
+#homeSearchForm {
+    margin-top: 25px;
 }
 
-.nav-item {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  text-decoration: none;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: bold;
+#homeSearchForm label {
+    display: block;
+    font-size: 12px;
+    font-weight: bold;
+    margin-bottom: 8px;
 }
 
-.nav-item.active {
-  color: var(--blue);
+.location-input {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 13px;
+    height: 52px;
+    background: #f7f9fc;
+    border: 1px solid #dfe6ef;
+    border-radius: 10px;
 }
 
-.nav-icon {
-  font-size: 23px;
+.location-input:focus-within {
+    border-color: var(--blue);
 }
+
+.location-input input {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--navy);
+    font-size: 14px;
+}
+
+.location-input input::placeholder {
+    color: #98a3b2;
+}
+
+.location-dot {
+    flex-shrink: 0;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+}
+
+.start-dot {
+    background: var(--green);
+}
+
+.end-dot {
+    background: var(--red);
+}
+
+.journey-connector {
+    height: 23px;
+    width: 2px;
+    margin: 0 0 0 18px;
+    border-left: 2px dashed #aab6c6;
+}
+
+.primary-button {
+    width: 100%;
+    height: 49px;
+    border: none;
+    border-radius: 10px;
+    background: var(--blue);
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    margin-top: 22px;
+    cursor: pointer;
+}
+
+.primary-button:active {
+    transform: scale(.98);
+}
+
+.primary-button span {
+    margin-left: 8px;
+}
+
+.search-message {
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 12px;
+}
+
+/* MAP PAGE */
 
 .map-page {
-  height: 100dvh;
-  overflow: hidden;
+    height: 100dvh;
+    overflow: hidden;
 }
 
 #map-container {
-  position: relative;
-  height: calc(100dvh - 137px);
+    position: relative;
+    height: calc(100dvh - 137px);
 }
 
 #map {
-  width: 100%;
-  height: 100%;
-  background: #e5ebf1;
+    width: 100%;
+    height: 100%;
+    background: #e5ebf1;
 }
 
-.map-search-button {
-  position: absolute;
-  top: 15px;
-  left: 13px;
-  z-index: 3;
+/* JOURNEY PANEL ON MAP */
+
+.map-journey-panel {
+    position: absolute;
+    top: 13px;
+    left: 13px;
+    width: min(360px, calc(100% - 26px));
+    padding: 13px;
+    border-radius: 14px;
+    background: white;
+    z-index: 3;
+    box-shadow: 0 4px 18px #0003;
 }
 
-.search-panel {
-  display: none;
-  position: absolute;
-  top: 75px;
-  left: 13px;
-  z-index: 4;
-  width: min(360px, calc(100% - 26px));
-  padding: 10px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 18px #0003;
-  gap: 8px;
+.map-journey-panel .location-input {
+    height: 43px;
 }
 
-.search-panel.open {
-  display: flex;
+.map-journey-panel .location-input input {
+    font-size: 12px;
 }
 
-.search-panel input {
-  flex: 1;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  outline: none;
+.map-journey-panel .journey-connector {
+    height: 13px;
 }
 
-.search-panel button {
-  padding: 0 15px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--blue);
-  color: white;
-  font-weight: bold;
+.map-journey-panel .primary-button {
+    height: 40px;
+    margin-top: 12px;
+    font-size: 12px;
 }
+
+/* MAP CONTROLS */
 
 .map-controls {
-  position: absolute;
-  right: 13px;
-  bottom: 20px;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+    position: absolute;
+    right: 13px;
+    bottom: 55px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 3;
 }
 
 .map-controls button {
-  width: 43px;
-  height: 43px;
-  border: none;
-  border-radius: 11px;
-  background: white;
-  color: var(--navy);
-  font-size: 22px;
-  box-shadow: 0 2px 9px #0003;
-  cursor: pointer;
+    width: 43px;
+    height: 43px;
+    border: none;
+    border-radius: 11px;
+    background: white;
+    color: var(--navy);
+    font-size: 22px;
+    box-shadow: 0 2px 9px #0003;
+    cursor: pointer;
 }
 
 .map-status {
-  position: absolute;
-  left: 12px;
-  bottom: 15px;
-  z-index: 2;
-  background: white;
-  border-radius: 8px;
-  padding: 8px 11px;
-  font-size: 11px;
-  color: var(--navy);
-  box-shadow: 0 2px 8px #0002;
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 2;
+    background: white;
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 11px;
+    color: var(--navy);
+    box-shadow: 0 2px 8px #0002;
+    max-width: 70%;
+}
+
+/* BOTTOM NAV */
+
+.bottom-nav {
+    height: 75px;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    background: white;
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 10;
+}
+
+.nav-item {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.nav-item.active {
+    color: var(--blue);
+}
+
+.nav-icon {
+    font-size: 23px;
 }
 
 @media (min-width: 700px) {
-  .home-empty {
-    max-width: 1200px;
-    margin: auto;
-  }
+    .home-content {
+        padding-top: 65px;
+    }
 }
