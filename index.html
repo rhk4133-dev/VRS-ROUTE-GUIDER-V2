@@ -15,192 +15,103 @@
     box-sizing: border-box;
 }
 
-:root {
-    --blue: #1677ff;
-    --dark: #071a35;
-    --light: #f3f7ff;
-    --text: #172b49;
-}
-
 body {
     font-family: Arial, sans-serif;
-    background: var(--light);
-    color: var(--text);
-    min-height: 100vh;
-    padding-bottom: 100px;
+    background: #f4f7fb;
+    overflow: hidden;
 }
 
 /* HEADER */
 
 header {
-    background: var(--dark);
-    color: white;
-    padding: 22px 20px;
+    height: 65px;
+    background: #071a35;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 0 20px;
+    color: white;
 }
 
 .brand {
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
-    letter-spacing: 1px;
 }
 
 .brand span {
-    color: #4b9cff;
+    color: #639bff;
 }
-
-.status {
-    font-size: 11px;
-    color: #8ce9b0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.dot {
-    width: 8px;
-    height: 8px;
-    background: #39d98a;
-    border-radius: 50%;
-}
-
-/* MAIN */
-
-main {
-    padding: 22px 18px;
-    max-width: 750px;
-    margin: auto;
-}
-
-.welcome {
-    margin-top: 18px;
-}
-
-.welcome small {
-    color: var(--blue);
-    font-weight: bold;
-    letter-spacing: 1.5px;
-}
-
-.welcome h1 {
-    font-size: 32px;
-    margin-top: 12px;
-    line-height: 1.2;
-    color: var(--dark);
-}
-
-.welcome p {
-    margin-top: 12px;
-    color: #687990;
-    line-height: 1.6;
-    font-size: 14px;
-}
-
-/* HERO */
-
-.hero {
-    margin-top: 28px;
-    background: linear-gradient(135deg, #071a35, #125bc1);
-    color: white;
-    border-radius: 20px;
-    padding: 25px 22px;
-    min-height: 235px;
-    position: relative;
-    overflow: hidden;
-}
-
-.hero-label {
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: #a9d1ff;
-    font-weight: bold;
-}
-
-.hero h2 {
-    font-size: 25px;
-    margin-top: 18px;
-    max-width: 260px;
-    line-height: 1.3;
-}
-
-.hero p {
-    font-size: 13px;
-    color: #d3e6ff;
-    margin-top: 10px;
-    line-height: 1.5;
-    max-width: 260px;
-}
-
-.bus-art {
-    position: absolute;
-    right: -8px;
-    bottom: 8px;
-    font-size: 100px;
-    opacity: 0.9;
-    transform: rotate(-5deg);
-}
-
-/* QUICK INFO */
-
-.section-title {
-    margin-top: 30px;
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--dark);
-}
-
-.features {
-    margin-top: 16px;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-}
-
-.feature {
-    background: white;
-    border: 1px solid #e6edf7;
-    border-radius: 15px;
-    padding: 17px 14px;
-}
-
-.feature-icon {
-    font-size: 25px;
-}
-
-.feature h3 {
-    margin-top: 12px;
-    font-size: 14px;
-    color: var(--dark);
-}
-
-.feature p {
-    font-size: 12px;
-    color: #77869a;
-    margin-top: 6px;
-    line-height: 1.5;
-}
-
-/* CITY INFO */
 
 .city {
+    font-size: 11px;
+    color: #b7d1ff;
+}
+
+/* SEARCH BUTTON */
+
+.search-button {
+    position: fixed;
+    top: 85px;
+    left: 13px;
+    width: 50px;
+    height: 50px;
+    border: none;
+    border-radius: 14px;
+    background: #d83b50;
+    color: white;
+    font-size: 23px;
+    cursor: pointer;
+    box-shadow: 0 3px 12px #0003;
+    z-index: 10;
+}
+
+.search-panel {
+    display: none;
+    position: fixed;
+    top: 145px;
+    left: 13px;
+    width: min(340px, calc(100vw - 26px));
     background: white;
-    border-radius: 15px;
-    padding: 18px;
-    margin-top: 22px;
-    border: 1px solid #e6edf7;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 5px 25px #0003;
+    z-index: 20;
 }
 
-.city h3 {
-    font-size: 16px;
+.search-panel.show {
+    display: block;
 }
 
-.city p {
-    color: #718096;
-    font-size: 13px;
-    margin-top: 8px;
-    line-height: 1.5;
+.search-panel input {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #dce3ed;
+    border-radius: 9px;
+    outline: none;
+    font-size: 14px;
+}
+
+.search-panel input:focus {
+    border-color: #1677ff;
+}
+
+.search-panel button {
+    margin-top: 10px;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #1677ff;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* EMPTY HOME AREA */
+
+main {
+    height: calc(100dvh - 155px);
+    background: #f4f7fb;
 }
 
 /* BOTTOM NAVIGATION */
@@ -210,28 +121,28 @@ main {
     bottom: 0;
     left: 0;
     width: 100%;
+    height: 75px;
     background: white;
+    border-top: 1px solid #e5eaf2;
     display: flex;
     justify-content: space-around;
-    padding: 12px 10px calc(12px + env(safe-area-inset-bottom));
-    border-top: 1px solid #e5eaf2;
-    z-index: 1000;
+    align-items: center;
+    padding-bottom: env(safe-area-inset-bottom);
 }
 
 .nav-button {
     flex: 1;
-    max-width: 180px;
-    border: none;
+    height: 100%;
     background: transparent;
-    padding: 8px 5px;
+    border: none;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    flex-direction: column;
     gap: 5px;
-    color: #8290a4;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: bold;
+    color: #929eae;
     cursor: pointer;
 }
 
@@ -240,21 +151,7 @@ main {
 }
 
 .nav-button.active {
-    color: var(--blue);
-}
-
-.nav-button:active {
-    transform: scale(0.96);
-}
-
-@media(min-width: 700px) {
-    main {
-        padding-top: 35px;
-    }
-
-    .welcome h1 {
-        font-size: 40px;
-    }
+    color: #1677ff;
 }
 </style>
 </head>
@@ -263,83 +160,51 @@ main {
 
 <header>
     <div class="brand">VRS <span>ROUTE GUIDER</span></div>
-    <div class="status">
-        <span class="dot"></span>
-        BENGALURU
-    </div>
+    <div class="city">BENGALURU</div>
 </header>
 
-<main>
+<!-- SEARCH BUTTON -->
 
-    <section class="welcome">
-        <small>WELCOME TO VRS</small>
-        <h1>Your City.<br>Your Bus. Your Route.</h1>
-        <p>
-            Explore Bengaluru's bus network, discover routes
-            and find live BMTC buses in one place.
-        </p>
-    </section>
+<button class="search-button" onclick="toggleSearch()" aria-label="Search">
+    <svg width="23" height="23" viewBox="0 0 24 24"
+         fill="none" stroke="white" stroke-width="2.5"
+         stroke-linecap="round">
+        <circle cx="10.8" cy="10.8" r="6.8"/>
+        <path d="M16 16L21 21"/>
+    </svg>
+</button>
 
-    <section class="hero">
-        <div class="hero-label">SMART BUS NAVIGATION</div>
-        <h2>Travel smarter across Bengaluru.</h2>
-        <p>
-            Find bus routes, explore stops and track
-            available buses on the city map.
-        </p>
-        <div class="bus-art">🚌</div>
-    </section>
+<!-- SEARCH PANEL -->
 
-    <h2 class="section-title">Explore VRS</h2>
+<div class="search-panel" id="searchPanel">
+    <form onsubmit="searchRoute(event)">
+        <input
+            id="searchInput"
+            type="search"
+            placeholder="Search a place or bus stop..."
+            autocomplete="off"
+            required
+        >
+        <button type="submit">Search</button>
+    </form>
+</div>
 
-    <section class="features">
+<!-- EMPTY HOME PAGE -->
 
-        <div class="feature">
-            <div class="feature-icon">🗺️</div>
-            <h3>Bus Routes</h3>
-            <p>Explore Bengaluru bus routes and their stops.</p>
-        </div>
-
-        <div class="feature">
-            <div class="feature-icon">📍</div>
-            <h3>Live Bus Map</h3>
-            <p>View buses moving across the city map.</p>
-        </div>
-
-        <div class="feature">
-            <div class="feature-icon">🚏</div>
-            <h3>Bus Stops</h3>
-            <p>Discover bus stops across Bengaluru.</p>
-        </div>
-
-        <div class="feature">
-            <div class="feature-icon">⏱️</div>
-            <h3>Arrival Times</h3>
-            <p>Explore available bus arrival information.</p>
-        </div>
-
-    </section>
-
-    <section class="city">
-        <h3>📍 Bengaluru, Karnataka</h3>
-        <p>
-            VRS Route Guider connects you to the Bengaluru
-            BMTC bus network through its interactive route map.
-        </p>
-    </section>
-
-</main>
+<main></main>
 
 <!-- BOTTOM NAVIGATION -->
 
 <nav class="bottom-nav">
 
-    <button class="nav-button active" onclick="goHome()">
+    <button class="nav-button active"
+            onclick="location.href='index.html'">
         <span class="icon">⌂</span>
         <span>Home</span>
     </button>
 
-    <button class="nav-button" onclick="goRoutes()">
+    <button class="nav-button"
+            onclick="location.href='route.html'">
         <span class="icon">🗺️</span>
         <span>Routes</span>
     </button>
@@ -347,11 +212,25 @@ main {
 </nav>
 
 <script>
-function goHome() {
-    window.location.href = "index.html";
+function toggleSearch() {
+    const panel = document.getElementById("searchPanel");
+
+    panel.classList.toggle("show");
+
+    if (panel.classList.contains("show")) {
+        document.getElementById("searchInput").focus();
+    }
 }
 
-function goRoutes() {
+function searchRoute(event) {
+    event.preventDefault();
+
+    const query = document.getElementById("searchInput").value.trim();
+
+    if (!query) return;
+
+    // Open the Bengaluru route map.
+    // The external map handles its own search.
     window.location.href = "route.html";
 }
 </script>
