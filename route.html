@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +13,15 @@
     rel="stylesheet"
   >
 
+  <!-- Three.js module import mapping -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+
   <style>
     * {
       margin: 0;
@@ -19,11 +29,14 @@
       box-sizing: border-box;
     }
 
+    html,
     body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       font-family: Arial, sans-serif;
       background: #071426;
       color: white;
-      overflow: hidden;
     }
 
     #map {
@@ -39,26 +52,28 @@
       top: 15px;
       left: 15px;
       right: 15px;
-      height: 60px;
+      min-height: 62px;
+      padding: 12px 20px;
       background: #0b1c33;
-      border: 1px solid #203b5b;
+      border: 1px solid #294663;
       border-radius: 12px;
+
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
+      gap: 12px;
     }
 
     .brand {
       font-size: 21px;
       font-weight: bold;
-      color: #54b8ff;
+      color: #65baff;
       letter-spacing: 1px;
     }
 
     .city {
-      font-size: 13px;
       color: #c5d6e9;
+      font-size: 13px;
     }
 
     .back {
@@ -75,12 +90,13 @@
       z-index: 10;
       bottom: 20px;
       left: 15px;
+      max-width: calc(100% - 30px);
       background: #0b1c33;
-      border: 1px solid #203b5b;
-      padding: 12px 16px;
+      border: 1px solid #294663;
       border-radius: 10px;
-      color: #9ec8ed;
-      font-size: 12px;
+      padding: 12px 16px;
+      color: #a9d5ff;
+      font-size: 13px;
     }
 
     .bus-panel {
@@ -92,43 +108,38 @@
       width: 320px;
       max-width: calc(100vw - 30px);
       background: #0b1c33;
-      border: 1px solid #284766;
+      border: 1px solid #294663;
       border-radius: 14px;
       padding: 18px;
     }
 
     .bus-panel h2 {
-      color: #54b8ff;
-      font-size: 19px;
+      color: #65baff;
       margin-bottom: 12px;
     }
 
     .bus-panel p {
       color: #c5d6e9;
-      font-size: 14px;
       margin: 10px 0;
+      font-size: 14px;
     }
 
     .close-panel {
       float: right;
-      cursor: pointer;
       background: transparent;
-      color: white;
       border: none;
-      font-size: 22px;
+      color: white;
+      font-size: 23px;
+      cursor: pointer;
     }
 
-    @media(max-width: 600px) {
+    @media (max-width: 600px) {
       .brand {
         font-size: 16px;
       }
 
       .city {
         display: none;
-      }
-
-      .bus-panel {
-        width: calc(100vw - 30px);
       }
     }
   </style>
@@ -140,8 +151,10 @@
 
   <header class="topbar">
     <div class="brand">VRS ROUTE GUIDER</div>
+
     <div class="city">BENGALURU · BMTC</div>
-    <a class="back" href="index.html">← Home</a>
+
+    <a href="index.html" class="back">← Home</a>
   </header>
 
   <div class="status" id="mapStatus">
@@ -151,20 +164,33 @@
   <section class="bus-panel" id="busPanel">
     <button class="close-panel" id="closePanel">×</button>
     <h2>BMTC Bus</h2>
-    <p>Bus information will appear here.</p>
-    <p>3D model test mode</p>
+    <p>3D bus test mode</p>
+    <p>Live GPS connection is not enabled yet.</p>
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
-  <script>
+  <script type="module">
+    const status = document.getElementById("mapStatus");
+
+    const params = new URLSearchParams(window.location.search);
+
+    const start = params.get("start");
+    const destination = params.get("destination");
+
     const map = new maplibregl.Map({
       container: "map",
+
       style: "https://tiles.openfreemap.org/styles/dark",
+
       center: [77.5946, 12.9716],
+
       zoom: 13,
+
       pitch: 55,
+
       bearing: 0,
+
       antialias: true
     });
 
@@ -173,28 +199,32 @@
       "bottom-right"
     );
 
-    map.on("load", async function () {
-      document.getElementById("mapStatus").textContent =
-        "Map loaded · Loading 3D BMTC bus...";
+    map.on("load", async () => {
+      status.textContent = "Map loaded. Loading 3D bus...";
 
       try {
-        const module = await import("./js/three-bus.js");
+        const busModule = await import("./js/three-bus.js");
 
-        module.add3DBus(map);
+        busModule.add3DBus(map);
 
-        document.getElementById("mapStatus").textContent =
-          "Bengaluru map ready · 3D bus loading";
+        if (start && destination) {
+          console.log("Journey:", start, "to", destination);
+        }
+
       } catch (error) {
-        console.error(error);
+        console.error("3D bus module error:", error);
 
-        document.getElementById("mapStatus").textContent =
-          "3D bus module failed to load. Check GitHub files.";
+        status.textContent =
+          "3D module failed. Open browser Console for details.";
       }
     });
 
-    document.getElementById("closePanel").addEventListener("click", () => {
-      document.getElementById("busPanel").style.display = "none";
-    });
+    document
+      .getElementById("closePanel")
+      .addEventListener("click", () => {
+        document.getElementById("busPanel").style.display = "none";
+      });
+
   </script>
 
 </body>
