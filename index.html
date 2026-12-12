@@ -4,62 +4,156 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VRS ROUTE GUIDER - Bengaluru</title>
-  <link rel="stylesheet" href="css/style.css">
-</head>
-<body class="home-page">
 
-  <header class="home-header">
-    <a href="index.html" class="brand">
-      <span class="brand-mark">VRS</span>
-      <span class="brand-name">ROUTE GUIDER</span>
-    </a>
-    <span class="city-label">BENGALURU</span>
+  <title>VRS ROUTE GUIDER | Bengaluru</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
+  >
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      background: #071426;
+      color: white;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .topbar {
+      position: absolute;
+      z-index: 10;
+      top: 15px;
+      left: 15px;
+      right: 15px;
+      min-height: 62px;
+      padding: 12px 20px;
+      background: #0b1c33;
+      border: 1px solid #294663;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 21px;
+      font-weight: bold;
+      color: #65baff;
+      letter-spacing: 1px;
+    }
+
+    .city {
+      color: #c5d6e9;
+      font-size: 13px;
+    }
+
+    .back {
+      text-decoration: none;
+      color: white;
+      background: #173657;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .status {
+      position: absolute;
+      z-index: 10;
+      bottom: 20px;
+      left: 15px;
+      max-width: calc(100% - 30px);
+      background: #0b1c33;
+      border: 1px solid #294663;
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #a9d5ff;
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      .brand {
+        font-size: 16px;
+      }
+
+      .city {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="map"></div>
+
+  <header class="topbar">
+    <div class="brand">VRS ROUTE GUIDER</div>
+    <div class="city">BENGALURU · BMTC</div>
+    <a href="index.html" class="back">← Home</a>
   </header>
 
-  <main class="home-main">
-    <section class="journey-search">
-      <div class="search-heading">
-        <span class="eyebrow">BENGALURU BMTC</span>
-        <h1>Where do you want to go?</h1>
-        <p>Find your BMTC bus journey.</p>
-      </div>
+  <div class="status" id="mapStatus">
+    Loading Bengaluru map...
+  </div>
 
-      <form id="homeSearchForm">
-        <label for="startLocation">Starting location</label>
-        <div class="location-input">
-          <span class="location-dot start-dot"></span>
-          <input
-            id="startLocation"
-            type="text"
-            placeholder="Enter starting point"
-            required
-          >
-        </div>
+  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
-        <label for="destinationLocation">Destination</label>
-        <div class="location-input">
-          <span class="location-dot end-dot"></span>
-          <input
-            id="destinationLocation"
-            type="text"
-            placeholder="Enter destination"
-            required
-          >
-        </div>
+  <script type="module">
+    const status = document.getElementById("mapStatus");
 
-        <button type="submit" class="primary-button">
-          Find BMTC Bus
-          <span>→</span>
-        </button>
-      </form>
-    </section>
-  </main>
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/dark",
+      center: [77.5946, 12.9716],
+      zoom: 15,
+      pitch: 60,
+      bearing: 0,
+      antialias: true
+    });
 
-  <footer class="home-footer">
-    VRS ROUTE GUIDER · BENGALURU
-  </footer>
+    map.addControl(
+      new maplibregl.NavigationControl(),
+      "bottom-right"
+    );
 
-  <script src="js/search.js"></script>
+    map.on("load", async () => {
+      status.textContent = "Map loaded. Loading 3D bus...";
+
+      try {
+        const module = await import("./js/three-bus.js");
+        module.add3DBus(map);
+      } catch (error) {
+        console.error("Module initialization failed:", error);
+        status.textContent = "3D module failed. Check Console.";
+      }
+    });
+  </script>
+
 </body>
 </html>
