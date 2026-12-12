@@ -3,134 +3,117 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08172d">
+  <title>VRS ROUTE GUIDER - Live BMTC</title>
 
-  <title>VRS ROUTE GUIDER - Bengaluru BMTC</title>
-
-  <!-- MapLibre CSS -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
-  >
-
-  <!-- VRS Main Stylesheet -->
+  <link rel="stylesheet"
+    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body class="map-page">
 
-  <!-- TOP HEADER -->
   <header class="map-header">
-
     <a href="index.html" class="brand">
       <span class="brand-mark">VRS</span>
       <span class="brand-name">ROUTE GUIDER</span>
     </a>
-
-    <div class="header-right">
-      <span class="map-city">BENGALURU</span>
-    </div>
-
+    <span class="map-city">BENGALURU</span>
   </header>
 
-
-  <!-- MAP AREA -->
   <main class="map-layout">
 
     <div id="map"></div>
 
-
-    <!-- MAP LABEL -->
     <div class="map-top-label">
       <span class="live-dot"></span>
-      BENGALURU BMTC MAP
+      BMTC LIVE MAP
     </div>
 
-
-    <!-- MAP CONTROLS -->
     <div class="map-controls">
-
-      <button id="zoomIn" type="button" aria-label="Zoom in">
-        +
-      </button>
-
-      <button id="zoomOut" type="button" aria-label="Zoom out">
-        −
-      </button>
-
-      <button id="resetMap" type="button" aria-label="Reset map">
-        ⌖
-      </button>
-
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="resetMap" aria-label="Reset map">⌖</button>
     </div>
 
+    <div id="mapStatus" class="map-status">
+      Connecting to Bengaluru map...
+    </div>
 
-    <!-- BMTC JOURNEY PANEL -->
-    <section id="bmtcResults" class="bmtc-panel">
+    <!-- Opens only after a bus is selected -->
+    <aside id="busPanel" class="bus-panel" aria-hidden="true">
 
-      <!-- PANEL HEADER -->
-      <div class="panel-heading">
-
-        <div class="panel-title-area">
-
+      <div class="bus-panel-header">
+        <div>
           <span class="eyebrow">VRS TRANSIT</span>
-
-          <h2>BMTC Bus Routes</h2>
-
-          <p id="journeySummary">
-            Finding your journey...
-          </p>
-
+          <h2 id="selectedBusTitle">BMTC Bus</h2>
+          <p id="selectedBusDirection">Select a bus on the map</p>
         </div>
 
-        <button
-          id="closeResults"
+        <button id="closeBusPanel"
           class="close-panel"
-          type="button"
-          aria-label="Close journey panel"
-        >
-          ×
-        </button>
-
+          aria-label="Close bus details">×</button>
       </div>
 
+      <div class="bus-panel-content">
 
-      <!-- LIVE BUS STATUS -->
-      <div id="vrsLiveStatus" class="vrs-live-status">
-        Connecting to BMTC live buses...
-      </div>
-
-
-      <!-- JOURNEY CARDS -->
-      <div id="journeyResults" class="journey-results">
-
-        <div class="loading-message">
-          <div class="loading-spinner"></div>
-          Finding available BMTC journeys...
+        <div class="selected-bus-status">
+          <span class="live-dot"></span>
+          <span id="selectedBusStatus">Waiting for bus details</span>
         </div>
 
+        <div class="bus-info-grid">
+          <div class="bus-info-item">
+            <span>Vehicle</span>
+            <strong id="selectedVehicle">--</strong>
+          </div>
+          <div class="bus-info-item">
+            <span>GPS update</span>
+            <strong id="selectedGpsAge">--</strong>
+          </div>
+          <div class="bus-info-item">
+            <span>Service</span>
+            <strong id="selectedService">BMTC</strong>
+          </div>
+          <div class="bus-info-item">
+            <span>Direction</span>
+            <strong id="selectedDirectionShort">--</strong>
+          </div>
+        </div>
+
+        <div class="route-section">
+          <div class="section-heading">
+            <h3>Bus route</h3>
+            <span id="selectedRouteLabel">--</span>
+          </div>
+
+          <div id="busStops" class="bus-stops">
+            <p class="empty-stops">
+              Loading route stops...
+            </p>
+          </div>
+        </div>
+
+        <div id="routeMessage" class="route-message"></div>
+
       </div>
 
-
-      <!-- PANEL FOOTER -->
-      <div class="timetable-note">
-        BMTC timetable information. Live bus availability and GPS updates
-        may vary.
+      <div class="bus-panel-footer">
+        Live GPS is subject to BMTC tracking availability.
       </div>
 
-    </section>
+    </aside>
+
+    <div id="mapAttribution" class="map-attribution">
+      MapLibre · OpenFreeMap · OpenStreetMap
+    </div>
 
   </main>
 
-
-  <!-- MAPLIBRE JAVASCRIPT -->
   <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
-  <!-- VRS JAVASCRIPT FILES -->
   <script src="js/map.js"></script>
-  <script src="js/search.js"></script>
   <script src="js/buses.js"></script>
   <script src="js/routes.js"></script>
 
