@@ -1,0 +1,1903 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VRS ROUTE GUIDER - Live Buses</title>
+
+<link
+ rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<style>
+:root {
+    --navy:#10264c;
+    --blue:#1769e0;
+    --green:#18a66a;
+    --red:#e64b4b;
+    --text:#17243a;
+    --muted:#7d899a;
+    --border:#e7ebf1;
+}
+
+* {
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+body {
+    font-family:Arial,Helvetica,sans-serif;
+    color:var(--text);
+    background:#f2f5f9;
+}
+
+.app {
+    width:100%;
+    max-width:1500px;
+    margin:auto;
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    background:white;
+}
+
+/* HEADER */
+
+.header {
+    height:65px;
+    min-height:65px;
+    background:var(--navy);
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 20px;
+    z-index:1000;
+}
+
+.brand {
+    display:flex;
+    align-items:center;
+    gap:11px;
+}
+
+.logo {
+    width:39px;
+    height:39px;
+    display:grid;
+    place-items:center;
+    border-radius:11px;
+    background:rgba(255,255,255,.13);
+    border:1px solid rgba(255,255,255,.2);
+    font-weight:900;
+    font-size:15px;
+}
+
+.brand-name {
+    font-size:15px;
+    font-weight:800;
+    letter-spacing:.7px;
+}
+
+.brand-sub {
+    font-size:9px;
+    opacity:.7;
+    margin-top:3px;
+    letter-spacing:1px;
+}
+
+.header-status {
+    font-size:11px;
+    display:flex;
+    align-items:center;
+    gap:7px;
+    color:#dceaff;
+}
+
+.live-dot {
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:#29d889;
+    box-shadow:0 0 9px #29d889;
+}
+
+/* MAIN */
+
+.main {
+    flex:1;
+    min-height:0;
+    display:grid;
+    grid-template-columns:370px 1fr;
+}
+
+.sidebar {
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    border-right:1px solid var(--border);
+    background:#fff;
+    z-index:500;
+}
+
+.sidebar-top {
+    padding:20px;
+    border-bottom:1px solid var(--border);
+}
+
+.back-link {
+    text-decoration:none;
+    color:var(--blue);
+    font-size:12px;
+    font-weight:700;
+}
+
+.sidebar h1 {
+    font-size:21px;
+    margin-top:18px;
+}
+
+.sidebar-description {
+    font-size:12px;
+    line-height:1.6;
+    color:var(--muted);
+    margin-top:7px;
+}
+
+.journey {
+    background:#f6f8fc;
+    border:1px solid var(--border);
+    padding:14px;
+    border-radius:13px;
+    margin-top:17px;
+}
+
+.journey-line {
+    display:flex;
+    align-items:center;
+    gap:11px;
+    min-height:33px;
+    font-size:13px;
+    font-weight:700;
+}
+
+.journey-dot {
+    width:11px;
+    height:11px;
+    flex-shrink:0;
+    border-radius:50%;
+    background:var(--green);
+}
+
+.journey-dot.end {
+    background:var(--red);
+    border-radius:2px;
+    transform:rotate(45deg);
+}
+
+.journey-divider {
+    height:19px;
+    border-left:2px dashed #bdc8d8;
+    margin-left:4px;
+}
+
+.route-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:20px;
+}
+
+.route-heading h2 {
+    font-size:14px;
+}
+
+.small-muted {
+    font-size:10px;
+    color:var(--muted);
+}
+
+.route-list {
+    overflow-y:auto;
+    padding:12px;
+    flex:1;
+}
+
+.route-card {
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:14px;
+    margin-bottom:10px;
+    cursor:pointer;
+    background:white;
+}
+
+.route-card.active {
+    border:1.5px solid var(--blue);
+    background:#f2f7ff;
+}
+
+.route-card-title {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+}
+
+.route-number {
+    font-size:16px;
+    font-weight:800;
+    color:var(--navy);
+}
+
+.route-tag {
+    font-size:9px;
+    font-weight:700;
+    padding:5px 7px;
+    border-radius:6px;
+    background:#eaf2ff;
+    color:var(--blue);
+}
+
+.route-description {
+    color:var(--muted);
+    font-size:11px;
+    margin-top:8px;
+    line-height:1.5;
+}
+
+.route-meta {
+    display:flex;
+    gap:13px;
+    margin-top:11px;
+    font-size:10px;
+    color:#66758a;
+    flex-wrap:wrap;
+}
+
+.no-routes {
+    color:var(--muted);
+    font-size:12px;
+    line-height:1.6;
+    padding:18px 10px;
+    text-align:center;
+}
+
+/* MAP */
+
+.map-area {
+    min-width:0;
+    min-height:0;
+    position:relative;
+    background:#eaf0f4;
+}
+
+#map {
+    height:100%;
+    width:100%;
+    z-index:1;
+}
+
+.map-controls {
+    position:absolute;
+    right:15px;
+    top:15px;
+    z-index:500;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.map-button {
+    background:white;
+    border:1px solid #e1e6ed;
+    border-radius:9px;
+    padding:11px 13px;
+    cursor:pointer;
+    font-weight:700;
+    font-size:12px;
+    box-shadow:0 3px 12px #10264c18;
+}
+
+.map-button:active {
+    transform:scale(.97);
+}
+
+.map-legend {
+    position:absolute;
+    left:15px;
+    bottom:20px;
+    z-index:500;
+    background:white;
+    padding:12px 14px;
+    border-radius:11px;
+    box-shadow:0 3px 15px #10264c20;
+    font-size:11px;
+    line-height:2;
+}
+
+.legend-row {
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.legend-bus {
+    width:18px;
+    height:11px;
+    background:#1769e0;
+    border-radius:3px;
+}
+
+/* 3D-STYLE BUS MARKER */
+
+.bus-marker {
+    width:43px;
+    height:43px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    transform-origin:center;
+    filter:drop-shadow(0 4px 3px #142b4b55);
+}
+
+.bus-marker svg {
+    width:42px;
+    height:42px;
+    overflow:visible;
+}
+
+.bus-marker.stale {
+    opacity:.55;
+    filter:grayscale(.6);
+}
+
+.bus-popup {
+    min-width:170px;
+    font-family:Arial,sans-serif;
+}
+
+.bus-popup strong {
+    font-size:14px;
+    color:#10264c;
+}
+
+.bus-popup p {
+    font-size:11px;
+    color:#64748b;
+    margin-top:6px;
+}
+
+/* MAP STATUS */
+
+.map-status {
+    position:absolute;
+    top:15px;
+    left:15px;
+    z-index:500;
+    background:white;
+    border-radius:10px;
+    padding:10px 12px;
+    box-shadow:0 3px 15px #10264c18;
+    font-size:11px;
+    color:#526176;
+    max-width:calc(100% - 130px);
+}
+
+.map-status strong {
+    color:var(--text);
+}
+
+/* MOBILE */
+
+@media(max-width:760px) {
+
+    .header {
+        height:58px;
+        min-height:58px;
+        padding:0 13px;
+    }
+
+    .brand-name {
+        font-size:13px;
+    }
+
+    .main {
+        display:flex;
+        flex-direction:column-reverse;
+        position:relative;
+    }
+
+    .map-area {
+        flex:1;
+        min-height:0;
+    }
+
+    .sidebar {
+        height:39%;
+        min-height:220px;
+        border-right:none;
+        border-top:1px solid var(--border);
+    }
+
+    .sidebar-top {
+        padding:12px 15px;
+    }
+
+    .sidebar h1 {
+        font-size:17px;
+        margin-top:10px;
+    }
+
+    .sidebar-description {
+        display:none;
+    }
+
+    .journey {
+        margin-top:10px;
+        padding:8px 11px;
+    }
+
+    .journey-line {
+        min-height:25px;
+        font-size:11px;
+    }
+
+    .journey-divider {
+        height:10px;
+    }
+
+    .route-heading {
+        margin-top:12px;
+    }
+
+    .route-list {
+        padding:8px 12px;
+    }
+
+    .map-legend {
+        bottom:12px;
+        left:10px;
+        padding:8px 10px;
+        font-size:10px;
+    }
+
+    .map-controls {
+        top:10px;
+        right:10px;
+    }
+
+    .map-button {
+        padding:9px 10px;
+    }
+
+    .map-status {
+        top:10px;
+        left:10px;
+        font-size:10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<header class="header">
+
+    <div class="brand">
+
+        <div class="logo">VRS</div>
+
+        <div>
+            <div class="brand-name">VRS ROUTE GUIDER</div>
+            <div class="brand-sub">LIVE BMTC BUS TRACKING</div>
+        </div>
+
+    </div>
+
+    <div class="header-status">
+        <span class="live-dot"></span>
+        LIVE TRACKING
+    </div>
+
+</header>
+
+
+<main class="main">
+
+    <aside class="sidebar">
+
+        <div class="sidebar-top">
+
+            <a href="index.html" class="back-link">
+                ← Back to Search
+            </a>
+
+            <h1>Your Journey</h1>
+
+            <p class="sidebar-description">
+                Find BMTC buses operating on your selected journey.
+            </p>
+
+            <div class="journey">
+
+                <div class="journey-line">
+                    <span class="journey-dot"></span>
+                    <span id="fromName">Starting location</span>
+                </div>
+
+                <div class="journey-divider"></div>
+
+                <div class="journey-line">
+                    <span class="journey-dot end"></span>
+                    <span id="toName">Destination</span>
+                </div>
+
+            </div>
+
+            <div class="route-heading">
+
+                <h2>Available Bus Routes</h2>
+
+                <span class="small-muted" id="routeCount">
+                    Searching...
+                </span>
+
+            </div>
+
+        </div>
+
+        <div class="route-list" id="routeList">
+
+            <div class="no-routes">
+                Finding BMTC journeys...
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <section class="map-area">
+
+        <div id="map"></div>
+
+        <div class="map-status" id="mapStatus">
+            <strong>VRS Live Map</strong><br>
+            Waiting for live bus data...
+        </div>
+
+        <div class="map-controls">
+
+            <button class="map-button" id="refreshButton">
+                ↻ Refresh buses
+            </button>
+
+            <button class="map-button" id="fitButton">
+                ◎ Fit journey
+            </button>
+
+        </div>
+
+        <div class="map-legend">
+
+            <div class="legend-row">
+                <span class="legend-bus"></span>
+                Live bus
+            </div>
+
+            <div class="legend-row">
+                <span style="width:17px;border-top:3px solid #1769e0"></span>
+                Selected route
+            </div>
+
+            <div class="legend-row">
+                <span style="width:9px;height:9px;border-radius:50%;background:#18a66a"></span>
+                Start
+            </div>
+
+            <div class="legend-row">
+                <span style="width:9px;height:9px;background:#e64b4b"></span>
+                Destination
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+</div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+/* ==========================================
+   VRS ROUTE GUIDER
+   LIVE BMTC ROUTE AND BUS TRACKING
+========================================== */
+
+
+/* API */
+
+const API_BASE = "https://api.reclaim.city/transit/v1";
+
+const VEHICLE_FEED =
+    "https://maps.reclaim.city/bengaluru/rt/vehicle_positions.json";
+
+const REFRESH_INTERVAL = 20000;
+
+
+/* URL PARAMETERS */
+
+const params = new URLSearchParams(window.location.search);
+
+const fromName = params.get("from") || "";
+const toName = params.get("to") || "";
+
+const fromId = params.get("fromId") || "";
+const toId = params.get("toId") || "";
+
+const fromLat = Number(params.get("fromLat"));
+const fromLon = Number(params.get("fromLon"));
+
+const toLat = Number(params.get("toLat"));
+const toLon = Number(params.get("toLon"));
+
+
+/* STATE */
+
+let journeys = [];
+let selectedJourneyIndex = 0;
+
+let busMarkers = new Map();
+let routeLayers = [];
+
+let originMarker = null;
+let destinationMarker = null;
+
+let lastVehicleUpdate = null;
+
+let refreshTimer = null;
+
+
+/* ELEMENTS */
+
+const routeList = document.getElementById("routeList");
+
+const routeCount = document.getElementById("routeCount");
+
+const mapStatus = document.getElementById("mapStatus");
+
+
+/* ==========================================
+   MAP INITIALIZATION
+========================================== */
+
+const map = L.map("map", {
+
+    zoomControl: true
+
+}).setView([12.9716, 77.5946], 12);
+
+
+L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+        maxZoom: 20,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }
+).addTo(map);
+
+
+/* ==========================================
+   VALIDATE SEARCH
+========================================== */
+
+document.getElementById("fromName").textContent =
+    fromName || "Starting location";
+
+document.getElementById("toName").textContent =
+    toName || "Destination";
+
+
+if (!fromName || !toName) {
+
+    routeList.innerHTML = `
+        <div class="no-routes">
+            Starting location or destination is missing.
+            <br><br>
+            Please return to the homepage and search again.
+        </div>
+    `;
+
+    routeCount.textContent = "No search";
+
+    mapStatus.innerHTML =
+        "<strong>VRS Live Map</strong><br>Journey details missing.";
+
+} else {
+
+    initializeJourney();
+
+}
+
+
+/* ==========================================
+   GENERAL HELPERS
+========================================== */
+
+function escapeHTML(value) {
+
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#039;"
+    })[char]);
+
+}
+
+
+function getValue(object, keys) {
+
+    for (const key of keys) {
+
+        if (object && object[key] !== undefined && object[key] !== null) {
+            return object[key];
+        }
+
+    }
+
+    return null;
+
+}
+
+
+function formatTime(seconds) {
+
+    if (!seconds) return "Unknown";
+
+    return new Date(seconds * 1000).toLocaleTimeString(
+        "en-IN",
+        {
+            hour:"2-digit",
+            minute:"2-digit"
+        }
+    );
+
+}
+
+
+function validCoordinates(lat, lon) {
+
+    return Number.isFinite(lat) &&
+           Number.isFinite(lon) &&
+           lat >= -90 &&
+           lat <= 90 &&
+           lon >= -180 &&
+           lon <= 180;
+
+}
+
+
+function haversineDistance(a, b) {
+
+    const R = 6371000;
+
+    const toRad = value => value * Math.PI / 180;
+
+    const dLat = toRad(b.lat - a.lat);
+
+    const dLon = toRad(b.lon - a.lon);
+
+    const x =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) *
+        Math.cos(toRad(b.lat)) *
+        Math.sin(dLon / 2) ** 2;
+
+    return 2 * R * Math.asin(Math.sqrt(x));
+
+}
+
+
+/* ==========================================
+   FETCH JSON
+========================================== */
+
+async function fetchJSON(url) {
+
+    const response = await fetch(url, {
+
+        cache:"no-store",
+
+        headers:{
+            "Accept":"application/json"
+        }
+
+    });
+
+    if (!response.ok) {
+
+        throw new Error(
+            "API request failed: " + response.status
+        );
+
+    }
+
+    return await response.json();
+
+}
+
+
+/* ==========================================
+   GET JOURNEY PLAN
+========================================== */
+
+async function initializeJourney() {
+
+    if (
+        !validCoordinates(fromLat, fromLon) ||
+        !validCoordinates(toLat, toLon)
+    ) {
+
+        routeList.innerHTML = `
+            <div class="no-routes">
+                The selected stops do not contain valid coordinates.
+                Please select both stops again from the BMTC suggestions.
+            </div>
+        `;
+
+        routeCount.textContent = "Invalid stops";
+
+        return;
+
+    }
+
+    const from = `${fromLat},${fromLon}`;
+
+    const to = `${toLat},${toLon}`;
+
+    const url =
+        `${API_BASE}/plan?system=bmtc` +
+        `&from=${encodeURIComponent(from)}` +
+        `&to=${encodeURIComponent(to)}`;
+
+    try {
+
+        mapStatus.innerHTML =
+            "<strong>VRS Live Map</strong><br>Finding BMTC journeys...";
+
+        const data = await fetchJSON(url);
+
+        journeys = normalizeJourneys(data);
+
+        if (!journeys.length) {
+
+            routeList.innerHTML = `
+                <div class="no-routes">
+                    No BMTC journey options were returned for these stops.
+                    Try another nearby stop or check again later.
+                </div>
+            `;
+
+            routeCount.textContent = "0 routes";
+
+            mapStatus.innerHTML =
+                "<strong>No journey found</strong><br>Try different stops.";
+
+            showJourneyMarkers();
+
+            return;
+
+        }
+
+        displayJourneys();
+
+        showJourneyMarkers();
+
+        await selectJourney(0);
+
+    } catch (error) {
+
+        console.error("Journey planning error:", error);
+
+        routeList.innerHTML = `
+            <div class="no-routes">
+                Unable to load BMTC journey options.
+                <br><br>
+                ${escapeHTML(error.message)}
+                <br><br>
+                Check your internet connection and try again.
+            </div>
+        `;
+
+        routeCount.textContent = "Unavailable";
+
+        mapStatus.innerHTML =
+            "<strong>Journey API unavailable</strong><br>Try again later.";
+
+        showJourneyMarkers();
+
+    }
+
+}
+
+
+/* ==========================================
+   NORMALIZE JOURNEY RESPONSE
+========================================== */
+
+function normalizeJourneys(data) {
+
+    let rawJourneys = [];
+
+    if (Array.isArray(data)) {
+
+        rawJourneys = data;
+
+    } else {
+
+        rawJourneys =
+            data.journeys ||
+            data.options ||
+            data.itineraries ||
+            data.results ||
+            [];
+
+    }
+
+    return rawJourneys.map((journey, index) => {
+
+        const legs =
+            journey.legs ||
+            journey.sections ||
+            journey.segments ||
+            [];
+
+        const busLegs = legs.filter(leg => {
+
+            const mode = String(
+                getValue(leg, ["mode","type","transport_mode"]) || ""
+            ).toLowerCase();
+
+            return (
+                mode.includes("bus") ||
+                leg.route ||
+                leg.route_short_name ||
+                leg.route_id ||
+                leg.routeId
+            );
+
+        });
+
+        return {
+
+            id:index,
+
+            raw:journey,
+
+            legs,
+
+            busLegs,
+
+            routes:busLegs.map(leg => {
+
+                const routeObject =
+                    typeof leg.route === "object" && leg.route
+                        ? leg.route
+                        : {};
+
+                return {
+
+                    name:
+                        getValue(leg, ["route_short_name","route_name","routeNumber"]) ||
+                        getValue(routeObject, ["short_name","name","route_short_name"]) ||
+                        (typeof leg.route === "string" ? leg.route : null) ||
+                        "BMTC Bus",
+
+                    id:
+                        getValue(leg, ["route_id","routeId"]) ||
+                        getValue(routeObject, ["id","route_id"]) ||
+                        null,
+
+                    destination:
+                        getValue(leg, ["headsign","destination","to_name"]) ||
+                        getValue(routeObject, ["headsign","destination"]) ||
+                        "",
+
+                    duration:
+                        getValue(leg, ["duration_min","duration","travel_time"]) ||
+                        null,
+
+                    geometry:
+                        leg.geometry ||
+                        leg.shape ||
+                        leg.polyline ||
+                        null
+
+                };
+
+            }),
+
+            duration:
+                getValue(journey, [
+                    "duration_min",
+                    "duration",
+                    "total_duration"
+                ]),
+
+            transfers:
+                getValue(journey, [
+                    "transfers",
+                    "transfer_count"
+                ]) ?? 0
+
+        };
+
+    }).filter(journey => journey.routes.length > 0);
+
+}
+
+
+/* ==========================================
+   DISPLAY JOURNEYS
+========================================== */
+
+function displayJourneys() {
+
+    routeCount.textContent =
+        journeys.length + " options";
+
+    routeList.innerHTML = "";
+
+    journeys.forEach((journey, index) => {
+
+        const card = document.createElement("div");
+
+        card.className =
+            "route-card" +
+            (index === selectedJourneyIndex ? " active" : "");
+
+        const routeNames = journey.routes
+            .map(route => route.name)
+            .join(" → ");
+
+        card.innerHTML = `
+
+            <div class="route-card-title">
+
+                <span class="route-number">
+                    ${escapeHTML(routeNames)}
+                </span>
+
+                <span class="route-tag">
+                    ${journey.routes.length} BUS LEG${journey.routes.length > 1 ? "S" : ""}
+                </span>
+
+            </div>
+
+            <div class="route-description">
+                ${journey.routes.map(route =>
+                    escapeHTML(route.destination || "BMTC service")
+                ).join(" · ")}
+            </div>
+
+            <div class="route-meta">
+
+                <span>
+                    ⏱ ${escapeHTML(journey.duration ?? "—")} min
+                </span>
+
+                <span>
+                    ↔ ${escapeHTML(journey.transfers)} transfers
+                </span>
+
+            </div>
+
+        `;
+
+        card.addEventListener("click", () => {
+
+            selectJourney(index);
+
+        });
+
+        routeList.appendChild(card);
+
+    });
+
+}
+
+
+/* ==========================================
+   SELECT JOURNEY
+========================================== */
+
+async function selectJourney(index) {
+
+    if (!journeys[index]) return;
+
+    selectedJourneyIndex = index;
+
+    displayJourneys();
+
+    drawSelectedRoute();
+
+    await refreshBuses();
+
+    if (refreshTimer) {
+
+        clearInterval(refreshTimer);
+
+    }
+
+    refreshTimer = setInterval(() => {
+
+        refreshBuses();
+
+    }, REFRESH_INTERVAL);
+
+}
+
+
+/* ==========================================
+   JOURNEY MAP MARKERS
+========================================== */
+
+function showJourneyMarkers() {
+
+    if (originMarker) map.removeLayer(originMarker);
+
+    if (destinationMarker) map.removeLayer(destinationMarker);
+
+    originMarker = L.circleMarker(
+        [fromLat, fromLon],
+        {
+            radius:8,
+            color:"#ffffff",
+            weight:3,
+            fillColor:"#18a66a",
+            fillOpacity:1
+        }
+    ).addTo(map);
+
+    originMarker.bindPopup(
+        "<strong>Start</strong><br>" + escapeHTML(fromName)
+    );
+
+    destinationMarker = L.circleMarker(
+        [toLat, toLon],
+        {
+            radius:8,
+            color:"#ffffff",
+            weight:3,
+            fillColor:"#e64b4b",
+            fillOpacity:1
+        }
+    ).addTo(map);
+
+    destinationMarker.bindPopup(
+        "<strong>Destination</strong><br>" + escapeHTML(toName)
+    );
+
+    const bounds = L.latLngBounds([
+        [fromLat, fromLon],
+        [toLat, toLon]
+    ]);
+
+    map.fitBounds(bounds, {
+
+        padding:[55,55],
+
+        maxZoom:14
+
+    });
+
+}
+
+
+/* ==========================================
+   DRAW SELECTED ROUTE
+========================================== */
+
+function clearRouteLayers() {
+
+    routeLayers.forEach(layer => {
+
+        map.removeLayer(layer);
+
+    });
+
+    routeLayers = [];
+
+}
+
+
+function drawSelectedRoute() {
+
+    clearRouteLayers();
+
+    const journey = journeys[selectedJourneyIndex];
+
+    if (!journey) return;
+
+    /*
+      Use geometry supplied by the planner when present.
+      GeoJSON coordinates are [longitude, latitude].
+    */
+
+    journey.routes.forEach(route => {
+
+        const geometry = route.geometry;
+
+        let coordinates = [];
+
+        if (
+            geometry &&
+            geometry.type === "LineString" &&
+            Array.isArray(geometry.coordinates)
+        ) {
+
+            coordinates = geometry.coordinates.map(point => [
+                point[1],
+                point[0]
+            ]);
+
+        } else if (
+            geometry &&
+            geometry.geometry &&
+            geometry.geometry.type === "LineString"
+        ) {
+
+            coordinates =
+                geometry.geometry.coordinates.map(point => [
+                    point[1],
+                    point[0]
+                ]);
+
+        }
+
+        if (coordinates.length > 1) {
+
+            const line = L.polyline(coordinates, {
+
+                color:"#1769e0",
+
+                weight:5,
+
+                opacity:.8
+
+            }).addTo(map);
+
+            routeLayers.push(line);
+
+        }
+
+    });
+
+    showJourneyMarkers();
+
+}
+
+
+/* ==========================================
+   CREATE 3D-STYLE BUS ICON
+========================================== */
+
+function createBusIcon(bearing = 0, stale = false) {
+
+    const html = `
+
+        <div class="bus-marker ${stale ? "stale" : ""}"
+             style="transform:rotate(${bearing}deg)">
+
+            <svg viewBox="0 0 48 48"
+                 xmlns="http://www.w3.org/2000/svg">
+
+                <ellipse
+                    cx="24"
+                    cy="25"
+                    rx="18"
+                    ry="19"
+                    fill="#0b2347"
+                    opacity=".22"
+                />
+
+                <path
+                    d="M13 5 Q13 2 17 2 H31 Q35 2 35 6
+                       L39 34 Q39 39 34 40 H14
+                       Q9 39 9 34 Z"
+                    fill="#123d79"
+                    stroke="#082344"
+                    stroke-width="1.5"
+                />
+
+                <path
+                    d="M14 7 Q14 5 17 5 H31
+                       Q33 5 34 8 L36 17 H12 Z"
+                    fill="#a9d8fa"
+                    stroke="#ffffff"
+                    stroke-width="1"
+                />
+
+                <path
+                    d="M12 19 H36 L38 31 H10 Z"
+                    fill="#1769e0"
+                />
+
+                <path
+                    d="M12 19 H36 L38 23 H10 Z"
+                    fill="#65b2ff"
+                    opacity=".7"
+                />
+
+                <rect
+                    x="14"
+                    y="26"
+                    width="20"
+                    height="3"
+                    rx="1"
+                    fill="#dceeff"
+                />
+
+                <rect
+                    x="12"
+                    y="33"
+                    width="5"
+                    height="4"
+                    rx="1"
+                    fill="#f5d36c"
+                />
+
+                <rect
+                    x="31"
+                    y="33"
+                    width="5"
+                    height="4"
+                    rx="1"
+                    fill="#f5d36c"
+                />
+
+                <path
+                    d="M14 40 H34"
+                    stroke="#ffffff"
+                    stroke-width="1.5"
+                />
+
+            </svg>
+
+        </div>
+
+    `;
+
+    return L.divIcon({
+
+        html,
+
+        className:"",
+
+        iconSize:[43,43],
+
+        iconAnchor:[21,21]
+
+    });
+
+}
+
+
+/* ==========================================
+   EXTRACT VEHICLES FROM GTFS-RT JSON
+========================================== */
+
+function extractVehicles(data) {
+
+    let entities = [];
+
+    if (Array.isArray(data)) {
+
+        entities = data;
+
+    } else if (Array.isArray(data.entity)) {
+
+        entities = data.entity;
+
+    } else if (Array.isArray(data.vehicles)) {
+
+        entities = data.vehicles;
+
+    } else if (Array.isArray(data.v)) {
+
+        /*
+          The map's own live format is a compact array.
+          It is not the same as GTFS-Realtime JSON.
+          The official RT feed is preferred below.
+        */
+
+        entities = data.v.map(vehicle => ({
+
+            compact:true,
+
+            vehicle
+
+        }));
+
+    }
+
+    return entities.map(entity => {
+
+        if (entity.compact) {
+
+            const v = entity.vehicle;
+
+            return {
+
+                id:String(v[0]),
+
+                route:String(v[1] || ""),
+
+                lat:Number(v[2]),
+
+                lon:Number(v[3]),
+
+                bearing:Number(v[4] || 0),
+
+                timestamp:Number(v[5] || data.t || 0),
+
+                flags:String(v[6] || ""),
+
+                routeId:null,
+
+                tripId:null
+
+            };
+
+        }
+
+        const vehicle = entity.vehicle || entity;
+
+        const position = vehicle.position || {};
+
+        const trip = vehicle.trip || {};
+
+        const descriptor = vehicle.vehicle || {};
+
+        return {
+
+            id:String(
+                descriptor.id ||
+                descriptor.label ||
+                vehicle.id ||
+                entity.id ||
+                ""
+            ),
+
+            label:String(
+                descriptor.label ||
+                descriptor.id ||
+                ""
+            ),
+
+            routeId:String(trip.routeId || trip.route_id || ""),
+
+            tripId:String(trip.tripId || trip.trip_id || ""),
+
+            lat:Number(position.latitude),
+
+            lon:Number(position.longitude),
+
+            bearing:Number(position.bearing || 0),
+
+            timestamp:Number(
+                position.timestamp ||
+                vehicle.timestamp ||
+                data.header?.timestamp ||
+                0
+            ),
+
+            currentStatus:
+                vehicle.currentStatus ||
+                vehicle.current_status ||
+                ""
+
+        };
+
+    }).filter(bus =>
+
+        bus.id &&
+        validCoordinates(bus.lat,bus.lon)
+
+    );
+
+}
+
+
+/* ==========================================
+   LIVE BUS DATA
+========================================== */
+
+async function getLiveVehicles() {
+
+    /*
+      The GTFS-Realtime JSON feed supports browser CORS.
+      It carries route IDs and real vehicle GPS positions.
+    */
+
+    const data = await fetchJSON(VEHICLE_FEED);
+
+    return extractVehicles(data);
+
+}
+
+
+/* ==========================================
+   GET ROUTE IDs FOR SELECTED JOURNEY
+========================================== */
+
+function getSelectedRouteNames() {
+
+    const journey = journeys[selectedJourneyIndex];
+
+    if (!journey) return [];
+
+    return journey.routes.map(route =>
+        String(route.name).trim().toLowerCase()
+    );
+
+}
+
+
+function getSelectedRouteIds() {
+
+    const journey = journeys[selectedJourneyIndex];
+
+    if (!journey) return [];
+
+    return journey.routes
+        .map(route => route.id)
+        .filter(Boolean)
+        .map(String);
+
+}
+
+
+/* ==========================================
+   FETCH ROUTE-SPECIFIC BUS DATA
+========================================== */
+
+async function getRouteSpecificBuses(routeName) {
+
+    const url =
+        `${API_BASE}/buses?system=bmtc&route=` +
+        encodeURIComponent(routeName);
+
+    const data = await fetchJSON(url);
+
+    return extractVehicles(data);
+
+}
+
+
+/* ==========================================
+   MATCH BUSES TO SELECTED JOURNEY
+========================================== */
+
+function filterSelectedBuses(vehicles) {
+
+    const routeIds = getSelectedRouteIds();
+
+    const routeNames = getSelectedRouteNames();
+
+    /*
+      Prefer exact route ID matching.
+      A route ID is more reliable than matching a route label.
+    */
+
+    if (routeIds.length > 0) {
+
+        return vehicles.filter(bus =>
+
+            bus.routeId &&
+            routeIds.includes(String(bus.routeId))
+
+        );
+
+    }
+
+    /*
+      If route IDs were not returned by the planner,
+      compare route names where available.
+    */
+
+    return vehicles.filter(bus => {
+
+        const busRoute = String(bus.route || "")
+            .trim()
+            .toLowerCase();
+
+        return routeNames.includes(busRoute);
+
+    });
+
+}
+
+
+/* ==========================================
+   BUS POPUP
+========================================== */
+
+function busPopupHTML(bus) {
+
+    const age = bus.timestamp
+        ? Math.max(
+            0,
+            Math.floor(Date.now() / 1000 - bus.timestamp)
+          )
+        : null;
+
+    const ageText = age === null
+        ? "Unknown"
+        : age < 60
+            ? age + " seconds ago"
+            : Math.floor(age / 60) + " minutes ago";
+
+    return `
+
+        <div class="bus-popup">
+
+            <strong>BMTC Bus</strong>
+
+            <p>Vehicle: ${escapeHTML(bus.label || bus.id)}</p>
+
+            <p>Route ID: ${escapeHTML(bus.routeId || bus.route || "Unknown")}</p>
+
+            <p>Last GPS update: ${escapeHTML(ageText)}</p>
+
+            <p>Coordinates:
+                ${bus.lat.toFixed(5)},
+                ${bus.lon.toFixed(5)}
+            </p>
+
+        </div>
+
+    `;
+
+}
+
+
+/* ==========================================
+   UPDATE BUS MARKERS
+========================================== */
+
+function updateBusMarkers(buses) {
+
+    const currentIds = new Set();
+
+    buses.forEach(bus => {
+
+        currentIds.add(bus.id);
+
+        const stale =
+            bus.timestamp &&
+            Date.now() / 1000 - bus.timestamp > 180;
+
+        const icon = createBusIcon(
+            bus.bearing,
+            stale
+        );
+
+        const position = [bus.lat,bus.lon];
+
+        let marker = busMarkers.get(bus.id);
+
+        if (!marker) {
+
+            marker = L.marker(position, {
+
+                icon,
+
+                rotationAngle:0,
+
+                riseOnHover:true
+
+            }).addTo(map);
+
+            marker.bindPopup(busPopupHTML(bus));
+
+            busMarkers.set(bus.id,marker);
+
+        } else {
+
+            marker.setIcon(icon);
+
+            marker.setLatLng(position);
+
+            marker.setPopupContent(busPopupHTML(bus));
+
+        }
+
+    });
+
+
+    /*
+      Remove vehicles that are no longer in the current
+      full feed. This avoids showing departed buses forever.
+    */
+
+    for (const [id, marker] of busMarkers.entries()) {
+
+        if (!currentIds.has(id)) {
+
+            map.removeLayer(marker);
+
+            busMarkers.delete(id);
+
+        }
+
+    }
+
+}
+
+
+/* ==========================================
+   REFRESH LIVE BUSES
+========================================== */
+
+async function refreshBuses() {
+
+    try {
+
+        mapStatus.innerHTML =
+            "<strong>Updating live buses...</strong>";
+
+        let buses = [];
+
+        /*
+          First try the route-specific transit API for each
+          route in the selected journey.
+        */
+
+        const routeNames = getSelectedRouteNames();
+
+        if (routeNames.length) {
+
+            const results = await Promise.allSettled(
+
+                routeNames.map(route =>
+                    getRouteSpecificBuses(route)
+                )
+
+            );
+
+            results.forEach(result => {
+
+                if (result.status === "fulfilled") {
+
+                    buses.push(...result.value);
+
+                }
+
+            });
+
+        }
+
+
+        /*
+          If the route-specific API returns no buses,
+          use the full GTFS-Realtime feed and match by
+          the route IDs supplied by the journey planner.
+        */
+
+        if (!buses.length) {
+
+            const allVehicles = await getLiveVehicles();
+
+            buses = filterSelectedBuses(allVehicles);
+
+        }
+
+
+        /*
+          Remove duplicates by vehicle ID.
+        */
+
+        const unique = new Map();
+
+        buses.forEach(bus => {
+
+            unique.set(bus.id,bus);
+
+        });
+
+        buses = [...unique.values()];
+
+
+        updateBusMarkers(buses);
+
+        lastVehicleUpdate = new Date();
+
+
+        if (buses.length) {
+
+            mapStatus.innerHTML = `
+                <strong>${buses.length} live buses found</strong><br>
+                Updated ${lastVehicleUpdate.toLocaleTimeString("en-IN")}
+            `;
+
+        } else {
+
+            mapStatus.innerHTML = `
+                <strong>No matched live buses right now</strong><br>
+                The selected route may have no active GPS reports.
+            `;
+
+        }
+
+    } catch (error) {
+
+        console.error("Live bus update error:",error);
+
+        mapStatus.innerHTML = `
+            <strong>Live bus data unavailable</strong><br>
+            ${escapeHTML(error.message)}
+        `;
+
+    }
+
+}
+
+
+/* ==========================================
+   MANUAL REFRESH
+========================================== */
+
+document.getElementById("refreshButton")
+.addEventListener("click", () => {
+
+    refreshBuses();
+
+});
+
+
+/* ==========================================
+   FIT JOURNEY ON MAP
+========================================== */
+
+document.getElementById("fitButton")
+.addEventListener("click", () => {
+
+    showJourneyMarkers();
+
+});
+
+
+/* ==========================================
+   CLEANUP
+========================================== */
+
+window.addEventListener("beforeunload", () => {
+
+    if (refreshTimer) {
+
+        clearInterval(refreshTimer);
+
+    }
+
+});
+
+
+</script>
+
+</body>
+</html>
