@@ -1,47 +1,203 @@
 
-/* VRS ROUTE GUIDER - MAP INITIALIZATION */
+const BENGALURU_CENTER = [77.5946, 12.9716];
 
-const vrsMap = new maplibregl.Map({
+const mapStatus = document.getElementById("mapStatus");
+const journeyFrom = document.getElementById("journeyFrom");
+const journeyTo = document.getElementById("journeyTo");
+
+function updateStatus(message) {
+  if (mapStatus) {
+    mapStatus.textContent = message;
+  }
+}
+
+// Read the journey selected on index.html
+let journey;
+
+try {
+  journey = JSON.parse(sessionStorage.getItem("vrsJourney") || "null");
+} catch (error) {
+  journey = null;
+}
+
+if (!journey) {
+  updateStatus("No journey selected. Please select your starting point and destination.");
+
+  if (journeyFrom) journeyFrom.textContent = "Not selected";
+  if (journeyTo) journeyTo.textContent = "Not selected";
+} else {
+  if (journeyFrom) journeyFrom.textContent = journey.from;
+  if (journeyTo) journeyTo.textContent = journey.to;
+}
+
+// Create the Bengaluru map
+const map = new maplibregl.Map({
   container: "map",
-  style: "https://tiles.openfreemap.org/styles/liberty",
-  center: [77.5946, 12.9716],
+  style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  center: BENGALURU_CENTER,
   zoom: 11.5,
   pitch: 45,
   bearing: 0,
   antialias: true
 });
 
-vrsMap.addControl(
+map.addControl(
   new maplibregl.NavigationControl({
-    showCompass: true,
-    showZoom: false
+    visualizePitch: true
   }),
   "top-right"
 );
 
-vrsMap.on("load", () => {
-  const status = document.getElementById("mapStatus");
-  if (status) status.textContent = "Bengaluru map loaded";
+map.addControl(
+  new maplibregl.ScaleControl({
+    maxWidth: 100,
+    unit: "metric"
+  }),
+  "bottom-right"
+);
+
+// Add a marker
+function addJourneyMarker(coordinates, color, title) {
+  return new maplibregl.Marker({
+    color: color
+  })
+    .setLngLat(coordinates)
+    .setPopup(
+      new maplibregl.Popup({ offset: 25 }).setText(title)
+    )
+    .addTo(map);
+}
+
+// Draw the road route using OSRM.
+// This is a road-driving route, not a confirmed BMTC bus route.
+async function drawJourneyRoad() {
+  if (!journey) return;
+
+  const fromLon = Number(journey.fromLon);
+  const fromLat = Number(journey.fromLat);
+  const toLon = Number(journey.toLon);
+  const toLat = Number(journey.toLat);
+
+  const validCoordinates = [
+    fromLon, fromLat, toLon, toLat
+  ].every(Number.isFinite);
+
+  if (!validCoordinates) {
+    updateStatus("Journey coordinates are missing. Return home and select both locations again.");
+    return;
+  }
+
+  const start = [fromLon, fromLat];
+  const end = [toLon, toLat];
+
+  addJourneyMarker(start, "#20d68a", "Starting point: " + journey.from);
+  addJourneyMarker(end, "#ff5b63", "Destination: " + journey.to);
+
+  map.fitBounds(
+    [start, end],
+    {
+      padding: {
+        top: 120,
+        bottom: 100,
+        left: 80,
+        right: 80
+      },
+      maxZoom: 15,
+      duration: 1200
+    }
+  );
+
+  updateStatus("Loading road route...");
+
+  try {
+    const url =
+      "https://router.project-osrm.org/route/v1/driving/" +
+      `${fromLon},${fromLat};${toLon},${toLat}` +
+      "?overview=full&geometries=geojson";
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Road routing service unavailable");
+    }
+
+    const data = await response.json();
+
+    if (!data.routes || !data.routes.length) {
+      throw new Error("No road route found");
+    }
+
+    const routeGeometry = data.routes[0].geometry;
+
+    if (map.getSource("journey-road")) {
+      map.getSource("journey-road").setData({
+        type: "Feature",
+        geometry: routeGeometry
+      });
+    } else {
+      map.addSource("journey-road", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          geometry: routeGeometry
+        }
+      });
+
+      map.addLayer({
+        id: "journey-road-line",
+        type: "line",
+        source: "journey-road",
+        layout: {
+          "line-join": "round",
+          "line-cap": "round"
+        },
+        paint: {
+          "line-color": "#35a5ff",
+          "line-width": 5,
+          "line-opacity": 0.9
+        }
+      });
+    }
+
+    const distanceKm = (
+      data.routes[0].distance / 1000
+    ).toFixed(1);
+
+    updateStatus(
+      `Road route displayed: ${distanceKm} km. This is not a confirmed BMTC bus route.`
+    );
+
+  } catch (error) {
+    console.error("Route error:", error);
+
+    updateStatus(
+      "Map loaded, but the road route could not be retrieved. Please try again."
+    );
+  }
+}
+
+// Wait for the map to load
+map.on("load", async () => {
+  console.log("VRS Bengaluru map loaded.");
+
+  if (journey) {
+    await drawJourneyRoad();
+  } else {
+    updateStatus("Bengaluru map loaded. Select a journey from the homepage.");
+  }
 });
 
-vrsMap.on("error", event => {
-  console.warn("VRS map error:", event.error);
+map.on("error", (event) => {
+  console.error("Map error:", event.error || event);
+  updateStatus("Map loading problem. Check your internet connection and refresh.");
 });
 
-document.getElementById("zoomIn")?.addEventListener("click", () => {
-  vrsMap.zoomIn();
-});
+// Close the bus information panel
+const closeBusPanel = document.getElementById("closeBusPanel");
+const busPanel = document.getElementById("busPanel");
 
-document.getElementById("zoomOut")?.addEventListener("click", () => {
-  vrsMap.zoomOut();
-});
-
-document.getElementById("resetMap")?.addEventListener("click", () => {
-  vrsMap.flyTo({
-    center: [77.5946, 12.9716],
-    zoom: 11.5,
-    pitch: 45,
-    bearing: 0,
-    essential: true
+if (closeBusPanel && busPanel) {
+  closeBusPanel.addEventListener("click", () => {
+    busPanel.classList.add("hidden");
   });
-});
+}
