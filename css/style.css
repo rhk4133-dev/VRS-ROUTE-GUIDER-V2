@@ -1,71 +1,106 @@
 
+/* ==========================================================
+   VRS ROUTE GUIDER
+   Complete Website Stylesheet
+   Bengaluru BMTC Navigation
+   ========================================================== */
+
 :root {
   --navy: #08172d;
   --navy-light: #102440;
+  --navy-card: #142945;
+  --navy-border: #2c4260;
+
   --blue: #3478f6;
-  --blue-light: #e9f1ff;
+  --blue-light: #8bb8ff;
+
+  --green: #24b47e;
+  --red: #ef5350;
   --white: #ffffff;
+
   --muted: #8795aa;
   --border: #dce4ef;
-  --green: #24b47e;
+
+  --shadow: 0 10px 40px rgba(7, 21, 45, .25);
 }
 
+
+/* ==========================================================
+   GLOBAL
+   ========================================================== */
+
 * {
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
+html,
 body {
-  margin: 0;
+  width: 100%;
+  min-height: 100%;
   font-family: Arial, Helvetica, sans-serif;
+}
+
+body {
   color: var(--navy);
 }
 
 button,
 input {
-  font: inherit;
+  font-family: inherit;
 }
+
+button {
+  cursor: pointer;
+}
+
+a {
+  text-decoration: none;
+}
+
+
+/* ==========================================================
+   BRAND
+   ========================================================== */
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  text-decoration: none;
   color: white;
+  text-decoration: none;
 }
 
 .brand-mark {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: var(--blue);
+  background: linear-gradient(145deg, #5d91ff, #2861d8);
   color: white;
   font-size: 15px;
   font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
 }
 
 .brand-name {
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  font-size: 15px;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 1px;
 }
 
-.city-label,
-.map-city {
-  font-size: 11px;
-  letter-spacing: 1.5px;
-  color: #b9c9df;
-  font-weight: 700;
-}
 
-/* HOME */
+/* ==========================================================
+   HOME PAGE
+   ========================================================== */
 
 .home-page {
   min-height: 100vh;
-  background: #f2f6fc;
   display: flex;
   flex-direction: column;
+  background: #f2f6fc;
 }
 
 .home-header {
@@ -77,11 +112,18 @@ input {
   justify-content: space-between;
 }
 
+.city-label {
+  color: #b9c9df;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
 .home-main {
   flex: 1;
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   padding: 35px 18px;
 }
 
@@ -89,36 +131,38 @@ input {
   width: 100%;
   max-width: 490px;
   padding: 32px;
-  border-radius: 19px;
   background: white;
+  border-radius: 19px;
   box-shadow: 0 15px 50px rgba(14, 35, 65, .09);
 }
 
 .eyebrow {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.7px;
+  display: block;
   color: var(--blue);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.7px;
 }
 
 .search-heading h1 {
-  font-size: 27px;
-  line-height: 1.2;
   margin: 12px 0 8px;
   color: var(--navy);
+  font-size: 27px;
+  line-height: 1.2;
 }
 
 .search-heading p {
+  margin-bottom: 27px;
   color: var(--muted);
   font-size: 14px;
-  margin: 0 0 27px;
 }
 
 #homeSearchForm label {
   display: block;
-  font-size: 12px;
-  font-weight: 700;
   margin: 17px 0 8px;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .location-input {
@@ -126,17 +170,20 @@ input {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0 14px;
+  background: white;
 }
 
 .location-input:focus-within {
   border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(52, 120, 246, .1);
 }
 
 .location-input input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   border: 0;
   outline: none;
@@ -148,8 +195,8 @@ input {
 .location-dot {
   width: 11px;
   height: 11px;
-  border-radius: 50%;
   flex-shrink: 0;
+  border-radius: 50%;
 }
 
 .start-dot {
@@ -157,23 +204,24 @@ input {
 }
 
 .end-dot {
-  background: #f05252;
+  background: var(--red);
 }
 
 .primary-button {
   width: 100%;
   height: 53px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   margin-top: 25px;
   border: 0;
   border-radius: 10px;
   background: var(--blue);
   color: white;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
+  font-size: 14px;
+  font-weight: 900;
+  transition: background .2s ease;
 }
 
 .primary-button:hover {
@@ -181,16 +229,20 @@ input {
 }
 
 .home-footer {
-  text-align: center;
   padding: 18px;
+  color: #8998ac;
+  text-align: center;
   font-size: 10px;
   letter-spacing: 1.4px;
-  color: #8998ac;
 }
 
-/* MAP PAGE */
+
+/* ==========================================================
+   MAP PAGE
+   ========================================================== */
 
 .map-page {
+  width: 100%;
   height: 100vh;
   overflow: hidden;
   background: var(--navy);
@@ -198,77 +250,108 @@ input {
 
 .map-header {
   position: relative;
-  z-index: 20;
+  z-index: 50;
+  width: 100%;
   height: 64px;
-  background: var(--navy);
-  padding: 0 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 0 22px;
+  background: var(--navy);
 }
 
 .map-header .brand-mark {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
+}
+
+.map-city {
+  color: #b9c9df;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
 }
 
 .map-layout {
-  height: calc(100vh - 64px);
   position: relative;
+  width: 100%;
+  height: calc(100vh - 64px);
+  overflow: hidden;
 }
 
 #map {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   background: #dce5ed;
 }
+
+
+/* ==========================================================
+   MAP LABEL
+   ========================================================== */
 
 .map-top-label {
   position: absolute;
   z-index: 5;
   top: 15px;
   left: 15px;
-  background: white;
-  border-radius: 9px;
   padding: 11px 14px;
+  border-radius: 9px;
+  background: white;
+  color: var(--navy);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: 1px;
-  box-shadow: 0 3px 15px #142b4b20;
+  box-shadow: 0 3px 15px rgba(20, 43, 75, .12);
 }
 
 .live-dot {
   display: inline-block;
-  height: 8px;
   width: 8px;
-  background: var(--green);
-  border-radius: 50%;
+  height: 8px;
   margin-right: 7px;
+  border-radius: 50%;
+  background: var(--green);
 }
+
+
+/* ==========================================================
+   MAP CONTROLS
+   ========================================================== */
 
 .map-controls {
   position: absolute;
   z-index: 6;
-  right: 15px;
   top: 15px;
+  right: 15px;
   display: grid;
   gap: 7px;
 }
 
 .map-controls button {
-  height: 39px;
-  width: 39px;
-  border: 0;
+  width: 41px;
+  height: 41px;
+  display: grid;
+  place-items: center;
+  border: none;
   border-radius: 9px;
   background: white;
   color: var(--navy);
-  font-size: 22px;
-  font-weight: 700;
-  box-shadow: 0 3px 15px #142b4b20;
-  cursor: pointer;
+  font-size: 23px;
+  font-weight: 800;
+  box-shadow: 0 3px 15px rgba(20, 43, 75, .15);
 }
 
-/* FLOATING BMTC PANEL */
+.map-controls button:hover {
+  background: var(--blue-light);
+}
+
+
+/* ==========================================================
+   BMTC FLOATING PANEL
+   ========================================================== */
 
 .bmtc-panel {
   position: absolute;
@@ -276,160 +359,421 @@ input {
   top: 15px;
   left: 15px;
   bottom: 15px;
-  width: 390px;
+
+  width: 400px;
   max-width: calc(100% - 30px);
+
   display: flex;
   flex-direction: column;
+
+  overflow: hidden;
+
   background: var(--navy);
   color: white;
-  border-radius: 16px;
-  box-shadow: 0 10px 40px #07152d50;
-  overflow: hidden;
+
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 17px;
+
+  box-shadow: var(--shadow);
 }
 
+
+/* PANEL HEADER */
+
 .panel-heading {
-  padding: 19px 18px 15px;
-  border-bottom: 1px solid #263a58;
+  flex-shrink: 0;
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+
+  padding: 19px 18px 15px;
+
+  border-bottom: 1px solid #263a58;
+}
+
+.panel-title-area {
+  min-width: 0;
 }
 
 .panel-heading h2 {
-  margin: 7px 0 5px;
+  margin: 7px 0 6px;
+  color: white;
   font-size: 20px;
+  font-weight: 900;
 }
 
 .panel-heading p {
-  margin: 0;
-  font-size: 12px;
   color: #a9bad1;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .close-panel {
-  height: 32px;
-  width: 32px;
   flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+
+  border: none;
+  border-radius: 9px;
+
   background: #243956;
   color: white;
-  border: 0;
-  border-radius: 8px;
-  font-size: 22px;
-  cursor: pointer;
+
+  font-size: 23px;
+  line-height: 1;
+
+  transition: background .2s ease;
 }
+
+.close-panel:hover {
+  background: #3a5276;
+}
+
+
+/* ==========================================================
+   LIVE BUS STATUS
+   ========================================================== */
+
+.vrs-live-status {
+  flex-shrink: 0;
+  padding: 10px 14px;
+
+  background: #0c1d34;
+  border-bottom: 1px solid #263a58;
+
+  color: #8de4b9;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.vrs-live-status::first-letter {
+  color: var(--green);
+}
+
+
+/* ==========================================================
+   JOURNEY RESULTS
+   ========================================================== */
 
 .journey-results {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px;
 }
 
+.journey-results::-webkit-scrollbar {
+  width: 7px;
+}
+
+.journey-results::-webkit-scrollbar-track {
+  background: #0c1d34;
+}
+
+.journey-results::-webkit-scrollbar-thumb {
+  background: #526784;
+  border-radius: 10px;
+}
+
 .loading-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 18px;
   color: #c5d2e5;
   font-size: 13px;
   line-height: 1.6;
 }
 
+.loading-spinner {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  border: 2px solid #3c5675;
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: vrs-spin .8s linear infinite;
+}
+
+@keyframes vrs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* ==========================================================
+   JOURNEY CARD
+   ========================================================== */
+
 .journey-card {
-  background: #142945;
-  border: 1px solid #2c4260;
-  border-radius: 12px;
-  padding: 14px;
   margin-bottom: 12px;
+  padding: 14px;
+
+  background: var(--navy-card);
+  border: 1px solid var(--navy-border);
+  border-radius: 13px;
+
+  transition: border-color .2s ease;
+}
+
+.journey-card:hover {
+  border-color: #5576a0;
 }
 
 .journey-card.best {
-  border-color: #35b985;
+  border-color: #48b88e;
 }
 
 .journey-card-top {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  align-items: center;
 }
 
 .journey-tag {
+  color: #68d5a5;
   font-size: 10px;
-  font-weight: 800;
-  color: #65d9a9;
+  font-weight: 900;
   letter-spacing: 1px;
 }
 
 .journey-duration {
-  font-size: 11px;
   color: #b7c8df;
+  font-size: 11px;
 }
 
 .journey-time {
   margin-top: 11px;
-  font-size: 23px;
-  font-weight: 800;
+  color: white;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: .3px;
 }
 
 .journey-meta {
+  margin-top: 6px;
   color: #aabbd1;
   font-size: 11px;
-  margin-top: 5px;
+  line-height: 1.6;
 }
 
+
+/* ==========================================================
+   BUS ROUTE DETAILS
+   ========================================================== */
+
 .journey-leg {
-  border-top: 1px solid #314763;
   margin-top: 13px;
   padding-top: 12px;
+  border-top: 1px solid #314763;
 }
 
 .bus-number {
-  display: inline-block;
-  background: #254d84;
-  color: #dceaff;
+  display: inline-flex;
+  align-items: center;
   padding: 7px 11px;
+
   border-radius: 7px;
+
+  background: #254d84;
+  color: #e0edff;
+
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 900;
 }
 
 .leg-line {
   margin-top: 9px;
-  font-size: 12px;
-  line-height: 1.7;
   color: #d4dfef;
+  font-size: 12px;
+  line-height: 1.65;
 }
 
 .leg-frequency {
+  margin-top: 5px;
   color: #aabbd1;
   font-size: 11px;
-  margin-top: 5px;
+  line-height: 1.5;
 }
 
 .transfer-label {
+  margin-top: 11px;
+  padding: 8px 10px;
+
+  border-radius: 7px;
+  background: #46371e;
+
   color: #f3c879;
   font-size: 11px;
-  margin-top: 10px;
+  font-weight: 700;
 }
 
 .route-map-link {
   display: inline-block;
-  margin-top: 9px;
+  margin-top: 10px;
+
+  color: var(--blue-light);
   font-size: 11px;
-  color: #8bb8ff;
-  text-decoration: none;
-  font-weight: 700;
+  font-weight: 800;
 }
 
+.route-map-link:hover {
+  color: white;
+  text-decoration: underline;
+}
+
+
+/* ==========================================================
+   PANEL FOOTER
+   ========================================================== */
+
 .timetable-note {
-  margin: 0;
+  flex-shrink: 0;
   padding: 11px 15px;
+
   background: #0c1d34;
+
   color: #91a6c1;
   font-size: 10px;
   line-height: 1.5;
 }
 
+
+/* ==========================================================
+   LIVE BUS MARKERS
+   ========================================================== */
+
+.vrs-bus-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+  transform-origin: center center;
+
+  user-select: none;
+}
+
+.vrs-bus-icon {
+  position: relative;
+
+  width: 43px;
+  height: 43px;
+
+  display: grid;
+  place-items: center;
+
+  border: 2px solid white;
+  border-radius: 12px;
+
+  background: linear-gradient(
+    145deg,
+    #68a8ff,
+    #1551a5
+  );
+
+  color: white;
+  font-size: 25px;
+
+  box-shadow:
+    0 5px 10px rgba(0, 0, 0, .35),
+    inset 0 2px 3px rgba(255, 255, 255, .35);
+
+  transition: transform .4s ease;
+}
+
+.vrs-bus-icon::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+
+  width: 10px;
+  height: 10px;
+
+  background: #1551a5;
+  border-right: 2px solid white;
+  border-bottom: 2px solid white;
+
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.vrs-bus-label {
+  position: relative;
+  z-index: 2;
+
+  margin-top: 5px;
+  padding: 4px 7px;
+
+  border-radius: 5px;
+
+  background: #08172d;
+  color: white;
+
+  font-size: 10px;
+  font-weight: 900;
+
+  white-space: nowrap;
+
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .3);
+}
+
+
+/* ==========================================================
+   MAPLIBRE POPUPS
+   ========================================================== */
+
+.maplibregl-popup-content {
+  padding: 12px;
+  border-radius: 10px;
+  color: var(--navy);
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+}
+
+.maplibregl-popup-close-button {
+  padding: 5px 8px;
+  font-size: 17px;
+}
+
+.maplibregl-ctrl-group {
+  overflow: hidden;
+  border: none !important;
+  border-radius: 9px !important;
+  box-shadow: 0 3px 15px rgba(20, 43, 75, .15) !important;
+}
+
+
+/* ==========================================================
+   RESPONSIVE - TABLETS
+   ========================================================== */
+
+@media (max-width: 900px) {
+
+  .bmtc-panel {
+    width: 370px;
+  }
+
+}
+
+
+/* ==========================================================
+   RESPONSIVE - MOBILE
+   ========================================================== */
+
 @media (max-width: 600px) {
+
   .home-header {
     padding: 0 17px;
+  }
+
+  .brand-name {
+    font-size: 14px;
   }
 
   .journey-search {
@@ -441,7 +785,12 @@ input {
   }
 
   .map-header {
+    height: 58px;
     padding: 0 13px;
+  }
+
+  .map-layout {
+    height: calc(100vh - 58px);
   }
 
   .bmtc-panel {
@@ -449,10 +798,34 @@ input {
     left: 8px;
     right: 8px;
     bottom: 8px;
+
     width: auto;
     max-width: none;
+
     height: 48%;
     max-height: 440px;
+
+    border-radius: 15px;
+  }
+
+  .panel-heading {
+    padding: 13px;
+  }
+
+  .panel-heading h2 {
+    font-size: 18px;
+  }
+
+  .journey-results {
+    padding: 9px;
+  }
+
+  .journey-card {
+    padding: 12px;
+  }
+
+  .journey-time {
+    font-size: 21px;
   }
 
   .map-top-label {
@@ -464,4 +837,41 @@ input {
     top: 10px;
     right: 10px;
   }
+
+  .map-controls button {
+    width: 37px;
+    height: 37px;
+  }
+
+  .vrs-bus-icon {
+    width: 37px;
+    height: 37px;
+    font-size: 22px;
+  }
+
+}
+
+
+/* ==========================================================
+   SMALL MOBILE
+   ========================================================== */
+
+@media (max-width: 380px) {
+
+  .brand-name {
+    font-size: 12px;
+  }
+
+  .map-city {
+    font-size: 9px;
+  }
+
+  .panel-heading h2 {
+    font-size: 16px;
+  }
+
+  .journey-time {
+    font-size: 19px;
+  }
+
 }
