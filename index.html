@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Find Bengaluru BMTC bus routes from your starting stop to your destination.">
+  <title>VRS Route Guider</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="VRS Route Guider home">
+      <span class="brand-mark">V</span>
+      <span class="brand-name">VRS <span>ROUTE GUIDER</span></span>
+    </a>
+    <span class="city-label"><span class="live-dot"></span> Bengaluru</span>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <p class="eyebrow">BENGALURU PUBLIC TRANSPORT</p>
+      <h1>Where do you<br><span>want to go?</span></h1>
+      <p class="intro-copy">Find BMTC buses for your journey, including routes with a change.</p>
+    </section>
+
+    <section class="search-card" aria-label="Search bus routes">
+      <div class="field-wrap">
+        <label for="startStop">FROM</label>
+        <div class="input-line">
+          <span class="stop-dot start-dot" aria-hidden="true"></span>
+          <input id="startStop" type="text" placeholder="Choose starting bus stop" autocomplete="off">
+          <button class="clear-btn" id="clearStart" type="button" aria-label="Clear starting stop" hidden>×</button>
+        </div>
+        <div class="suggestions" id="startSuggestions" role="listbox"></div>
+      </div>
+
+      <div class="route-connector" aria-hidden="true"><span></span></div>
+
+      <div class="field-wrap">
+        <label for="endStop">TO</label>
+        <div class="input-line">
+          <span class="stop-dot end-dot" aria-hidden="true"></span>
+          <input id="endStop" type="text" placeholder="Choose destination bus stop" autocomplete="off">
+          <button class="clear-btn" id="clearEnd" type="button" aria-label="Clear destination stop" hidden>×</button>
+        </div>
+        <div class="suggestions" id="endSuggestions" role="listbox"></div>
+      </div>
+
+      <button class="search-btn" id="searchBtn" type="button">
+        <span>Find buses</span><span aria-hidden="true">→</span>
+      </button>
+      <p class="search-note">Searches Bengaluru BMTC stops and route data only.</p>
+    </section>
+
+    <section class="results-section" id="resultsSection" hidden>
+      <div class="results-heading">
+        <div>
+          <p class="eyebrow">YOUR JOURNEY</p>
+          <h2>Available routes</h2>
+        </div>
+        <span class="result-count" id="resultCount"></span>
+      </div>
+      <div class="journey-summary" id="journeySummary"></div>
+      <div class="results-list" id="resultsList"></div>
+    </section>
+
+    <section class="notice-card" id="dataNotice">
+      <div class="notice-icon">i</div>
+      <div>
+        <strong>Route data required</strong>
+        <p>Upload your verified BMTC route dataset as <code>bmtc-data.json</code> (or <code>bmtc-data.json.gz</code>) in this repository. This starter does not invent bus routes or live locations.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>VRS ROUTE GUIDER</span>
+    <span>Passenger edition · V2</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
