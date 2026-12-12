@@ -2,90 +2,67 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#071a35">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VRS ROUTE GUIDER - BMTC Map</title>
 
-<title>VRS ROUTE GUIDER - Routes</title>
+  <link rel="stylesheet"
+    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
 
-<link rel="stylesheet"
-href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
-
-<link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
-
 <body class="map-page">
 
-<header class="topbar">
-    <a class="brand" href="index.html">VRS <span>ROUTE GUIDER</span></a>
-    <span class="city-label">BENGALURU</span>
-</header>
+  <header class="map-header">
+    <a href="index.html" class="brand">
+      <span class="brand-mark">VRS</span>
+      <span class="brand-name">ROUTE GUIDER</span>
+    </a>
 
-<main id="map-container">
+    <span class="map-city">BENGALURU</span>
+  </header>
 
+  <main class="map-layout">
     <div id="map"></div>
 
-    <section class="map-journey-panel">
-        <form id="routeSearchForm">
-
-            <div class="location-input">
-                <span class="location-dot start-dot"></span>
-                <input
-                    id="routeStart"
-                    type="text"
-                    placeholder="Starting point"
-                    required
-                >
-            </div>
-
-            <div class="journey-connector"></div>
-
-            <div class="location-input">
-                <span class="location-dot end-dot"></span>
-                <input
-                    id="routeDestination"
-                    type="text"
-                    placeholder="Destination"
-                    required
-                >
-            </div>
-
-            <button class="primary-button" type="submit">
-                Find Route →
-            </button>
-
-        </form>
-    </section>
+    <div class="map-top-label">
+      <span class="live-dot"></span>
+      BENGALURU BUS MAP
+    </div>
 
     <div class="map-controls">
-        <button id="zoomIn" aria-label="Zoom in">+</button>
-        <button id="zoomOut" aria-label="Zoom out">−</button>
-        <button id="resetMap" aria-label="Reset map">⌖</button>
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="resetMap" aria-label="Reset map">⌖</button>
     </div>
 
-    <div class="map-status" id="mapStatus">
-        Loading VRS map...
-    </div>
+    <section id="bmtcResults" class="bmtc-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">VRS TRANSIT</span>
+          <h2>BMTC Bus Routes</h2>
+          <p id="journeySummary">Finding your journey...</p>
+        </div>
+        <button id="closeResults" class="close-panel"
+          aria-label="Close results">×</button>
+      </div>
 
-</main>
+      <div id="journeyResults" class="journey-results">
+        <div class="loading-message">
+          Finding available BMTC journeys...
+        </div>
+      </div>
 
-<nav class="bottom-nav">
-    <a class="nav-item" href="index.html">
-        <span class="nav-icon">⌂</span>
-        <span>Home</span>
-    </a>
+      <p class="timetable-note">
+        Timetable information. Actual bus arrival and availability may vary.
+      </p>
+    </section>
+  </main>
 
-    <a class="nav-item active" href="route.html">
-        <span class="nav-icon">▣</span>
-        <span>Routes</span>
-    </a>
-</nav>
-
-<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
-<script src="js/map.js"></script>
-<script src="js/search.js"></script>
-<script src="js/buses.js"></script>
-<script src="js/routes.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/routes.js"></script>
 
 </body>
 </html>
