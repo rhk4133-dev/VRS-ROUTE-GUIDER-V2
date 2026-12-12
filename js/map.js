@@ -1,24 +1,31 @@
 
-/* VRS ROUTE GUIDER - Bengaluru Map */
+/* VRS ROUTE GUIDER - MAP INITIALIZATION */
 
 const vrsMap = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/liberty",
   center: [77.5946, 12.9716],
-  zoom: 11
+  zoom: 11.5,
+  pitch: 45,
+  bearing: 0,
+  antialias: true
 });
 
 vrsMap.addControl(
-  new maplibregl.NavigationControl(),
-  "bottom-right"
+  new maplibregl.NavigationControl({
+    showCompass: true,
+    showZoom: false
+  }),
+  "top-right"
 );
 
 vrsMap.on("load", () => {
-  console.log("VRS Bengaluru map loaded.");
+  const status = document.getElementById("mapStatus");
+  if (status) status.textContent = "Bengaluru map loaded";
+});
 
-  if (typeof loadJourneyLocations === "function") {
-    loadJourneyLocations();
-  }
+vrsMap.on("error", event => {
+  console.warn("VRS map error:", event.error);
 });
 
 document.getElementById("zoomIn")?.addEventListener("click", () => {
@@ -32,6 +39,9 @@ document.getElementById("zoomOut")?.addEventListener("click", () => {
 document.getElementById("resetMap")?.addEventListener("click", () => {
   vrsMap.flyTo({
     center: [77.5946, 12.9716],
-    zoom: 11
+    zoom: 11.5,
+    pitch: 45,
+    bearing: 0,
+    essential: true
   });
 });
