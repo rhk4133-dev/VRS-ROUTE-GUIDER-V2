@@ -4,219 +4,155 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
 
-  <title>VRS ROUTE GUIDER | Bengaluru</title>
+  <title>VRS ROUTE GUIDER | Bengaluru Map</title>
+
+  <link rel="stylesheet" href="css/style.css">
 
   <link
+    href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css"
     rel="stylesheet"
-    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
   >
 
-  <!-- Use the same Three.js version throughout -->
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
-    }
-  }
-  </script>
-
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: Arial, sans-serif;
-      background: #071426;
-      color: white;
-    }
-
-    #map {
+    .journey-summary {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-
-    .topbar {
-      position: absolute;
-      z-index: 10;
+      z-index: 6;
       top: 15px;
-      left: 15px;
-      right: 15px;
-      min-height: 62px;
-      padding: 12px 20px;
-      background: #0b1c33;
-      border: 1px solid #294663;
-      border-radius: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(520px, calc(100% - 30px));
+      padding: 13px 18px;
+      background: rgba(7,20,38,0.96);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.2);
     }
 
-    .brand {
-      font-size: 21px;
-      font-weight: bold;
-      color: #65baff;
-      letter-spacing: 1px;
+    .journey-summary small {
+      display: block;
+      color: #91a5bd;
+      font-size: 9px;
+      margin-bottom: 5px;
     }
 
-    .city {
-      color: #c5d6e9;
-      font-size: 13px;
+    .journey-summary strong {
+      font-size: 12px;
     }
 
-    .back {
-      text-decoration: none;
-      color: white;
-      background: #173657;
-      padding: 10px 15px;
-      border-radius: 8px;
-      font-size: 13px;
+    .journey-arrow {
+      color: #70b5ff;
+      font-size: 20px;
     }
 
-    .status {
+    .map-home-button {
       position: absolute;
-      z-index: 10;
+      z-index: 7;
+      left: 15px;
       bottom: 20px;
-      left: 15px;
-      max-width: calc(100% - 30px);
-      background: #0b1c33;
-      border: 1px solid #294663;
-      border-radius: 10px;
       padding: 12px 16px;
-      color: #a9d5ff;
-      font-size: 13px;
-    }
-
-    .bus-panel {
-      display: none;
-      position: absolute;
-      z-index: 20;
-      top: 90px;
-      left: 15px;
-      width: 320px;
-      max-width: calc(100vw - 30px);
-      background: #0b1c33;
-      border: 1px solid #294663;
-      border-radius: 14px;
-      padding: 18px;
-    }
-
-    .bus-panel h2 {
-      color: #65baff;
-      margin-bottom: 12px;
-    }
-
-    .bus-panel p {
-      color: #c5d6e9;
-      margin: 10px 0;
-      font-size: 14px;
-    }
-
-    .close-panel {
-      float: right;
-      background: transparent;
-      border: none;
+      background: #071426;
       color: white;
-      font-size: 23px;
-      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      font-weight: bold;
     }
 
-    @media (max-width: 600px) {
-      .brand {
-        font-size: 16px;
+    .map-home-button:hover {
+      background: #152d48;
+    }
+
+    @media (max-width: 700px) {
+      .journey-summary {
+        top: 12px;
+        padding: 11px;
       }
 
-      .city {
-        display: none;
+      .journey-summary strong {
+        font-size: 10px;
       }
     }
   </style>
 </head>
 
-<body>
+<body class="route-page">
 
-  <div id="map"></div>
+  <header class="route-topbar">
 
-  <header class="topbar">
-    <div class="brand">VRS ROUTE GUIDER</div>
-    <div class="city">BENGALURU · BMTC</div>
-    <a href="index.html" class="back">← Home</a>
+    <a class="brand" href="index.html">
+      <span class="brand-mark">V</span>
+      <span class="brand-name">VRS <strong>ROUTE GUIDER</strong></span>
+    </a>
+
+    <span class="city-label">
+      <span class="live-dot"></span>
+      BENGALURU
+    </span>
+
   </header>
 
-  <div class="status" id="mapStatus">
-    Loading Bengaluru map...
-  </div>
+  <main class="route-main">
 
-  <section class="bus-panel" id="busPanel">
-    <button class="close-panel" id="closePanel">×</button>
-    <h2>BMTC Bus</h2>
-    <p>3D bus test mode</p>
-    <p>Live GPS is not connected yet.</p>
-  </section>
+    <div id="map"></div>
 
-  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+    <section class="journey-summary">
 
-  <script type="module">
-    const status = document.getElementById("mapStatus");
+      <div>
+        <small>FROM</small>
+        <strong id="journeyFrom">Loading...</strong>
+      </div>
 
-    const params = new URLSearchParams(
-      window.location.search
-    );
+      <span class="journey-arrow">→</span>
 
-    const start = params.get("start");
-    const destination = params.get("destination");
+      <div>
+        <small>TO</small>
+        <strong id="journeyTo">Loading...</strong>
+      </div>
 
-    const map = new maplibregl.Map({
-      container: "map",
-      style: "https://tiles.openfreemap.org/styles/dark",
-      center: [77.5946, 12.9716],
-      zoom: 15,
-      pitch: 60,
-      bearing: 0,
-      antialias: true
-    });
+    </section>
 
-    map.addControl(
-      new maplibregl.NavigationControl(),
-      "bottom-right"
-    );
+    <aside id="busPanel" class="bus-panel hidden">
 
-    map.on("load", async () => {
-      status.textContent = "Map loaded. Loading 3D bus...";
+      <div class="panel-header">
+        <h2>Bus information</h2>
 
-      try {
-        const busModule = await import("./js/three-bus.js");
+        <button
+          type="button"
+          id="closeBusPanel"
+          class="panel-close"
+          aria-label="Close bus information"
+        >×</button>
+      </div>
 
-        busModule.add3DBus(map);
+      <div id="busList" class="bus-list">
+        <p>Choose a bus on the map to see its details.</p>
+      </div>
 
-        console.log("Journey:", start, "to", destination);
-      } catch (error) {
-        console.error("3D module initialization error:", error);
-        status.textContent =
-          "3D module initialization failed. Check Console.";
-      }
-    });
+    </aside>
 
-    map.on("error", (event) => {
-      console.warn("MapLibre message:", event.error);
-    });
+    <button
+      type="button"
+      class="map-home-button"
+      onclick="window.location.href='index.html'"
+    >
+      ← Change journey
+    </button>
 
-    document
-      .getElementById("closePanel")
-      .addEventListener("click", () => {
-        document.getElementById("busPanel").style.display = "none";
-      });
-  </script>
+    <div id="mapStatus" class="map-status">
+      Loading Bengaluru map...
+    </div>
+
+  </main>
+
+  <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+
+  <script type="module" src="js/map.js"></script>
 
 </body>
 </html>
