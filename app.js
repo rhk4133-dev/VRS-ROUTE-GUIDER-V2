@@ -1,270 +1,508 @@
-(() => {
-  "use strict";
 
-  const $ = (id) => document.getElementById(id);
-  const startInput = $("startStop");
-  const endInput = $("endStop");
-  const startSuggestions = $("startSuggestions");
-  const endSuggestions = $("endSuggestions");
-  const resultsSection = $("resultsSection");
-  const resultsList = $("resultsList");
-  const resultCount = $("resultCount");
-  const journeySummary = $("journeySummary");
-  const dataNotice = $("dataNotice");
+const fromInput = document.getElementById("fromStop");
+const toInput = document.getElementById("toStop");
+const fromSuggestions = document.getElementById("fromSuggestions");
+const toSuggestions = document.getElementById("toSuggestions");
+const searchBtn = document.getElementById("searchBtn");
+const statusBox = document.getElementById("status");
+const resultsBox = document.getElementById("results");
 
-  let stops = [];
-  let routes = [];
-  let selectedStart = null;
-  let selectedEnd = null;
+const GPS_URL =
+    "https://maps.reclaim.city/bengaluru/rt/vehicle_positions.json";
 
-  const clean = (value) => String(value ?? "").trim();
-  const norm = (value) => clean(value).toLocaleLowerCase("en-IN").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const TRIPS_URL =
+    "https://maps.reclaim.city/bengaluru/rt/trip_updates.json";
 
-  function getStopId(stop) {
-    return clean(stop.id ?? stop.stop_id ?? stop.stopId ?? stop.code);
-  }
-  function getStopName(stop) {
-    return clean(stop.name ?? stop.stop_name ?? stop.stopName ?? stop.title);
-  }
-  function getRouteId(route) {
-    return clean(route.id ?? route.route_id ?? route.routeId ?? route.number ?? route.route_number);
-  }
-  function getRouteLabel(route) {
-    return clean(route.number ?? route.route_number ?? route.routeNo ?? route.name ?? route.short_name ?? route.id ?? "BMTC");
-  }
-  function getRouteStopIds(route) {
-    const raw = route.stopIds ?? route.stop_ids ?? route.stops ?? route.stopSequence ?? route.stop_sequence ?? [];
-    if (!Array.isArray(raw)) return [];
-    return raw.map((item) => {
-      if (typeof item === "string" || typeof item === "number") return String(item);
-      return clean(item?.stopId ?? item?.stop_id ?? item?.id);
-    }).filter(Boolean);
-  }
+let stopsByName = new Map();
+let stopById = new Map();
+let routesById = new Map();
 
-  async function loadDataset() {
-    const candidates = ["bmtc-data.json", "bmtc-data.json.gz"];
-    let lastError = null;
-    for (const filename of candidates) {
-      try {
-        const response = await fetch(filename, { cache: "no-store" });
-        if (!response.ok) throw new Error(`${filename}: HTTP ${response.status}`);
+let selectedFrom = null;
+let selectedTo = null;
+let dataReady = false;
+let searchActive = false;
+
+let map;
+let busMarkers = new Map();
+let stopMarkers = [];
+
+const MAX_GPS_AGE = 5 * 60;
+const REFRESH_INTERVAL = 15000;
+
+// -----------------------------
+// MAP
+// -----------------------------
+
+function initializeMap() {
+    map = L.map("map").setView([12.9716, 77.5946], 12);
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            attribution: "&copy; OpenStreetMap contributors",
+            maxZoom: 19
+        }
+    ).addTo(map);
+}
+
+// -----------------------------
+// LOAD BMTC DATA
+// -----------------------------
+
+async function loadBMTCData() {
+    try {
+        statusBox.textContent = "Loading BMTC bus database...";
+
         let data;
-        if (filename.endsWith(".gz")) {
-          if (!("DecompressionStream" in window)) throw new Error("This browser cannot decompress gzip data. Upload bmtc-data.json instead.");
-          const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-          data = JSON.parse(await new Response(stream).text());
-        } else {
-          data = await response.json();
-        }
-        if (!Array.isArray(data.stops) || !Array.isArray(data.routes)) {
-          throw new Error("Dataset must contain 'stops' and 'routes' arrays.");
-        }
-        stops = data.stops.map((s) => ({
-          id: getStopId(s),
-          name: getStopName(s)
-        })).filter((s) => s.id && s.name);
 
-        routes = data.routes.map((r) => ({
-          id: getRouteId(r),
-          label: getRouteLabel(r),
-          stopIds: getRouteStopIds(r)
-        })).filter((r) => r.stopIds.length >= 2);
+        try {
+            const response = await fetch("bmtc-data.json.gz");
 
-        if (!stops.length || !routes.length) throw new Error("Dataset loaded, but it contains no usable stops or routes.");
-        dataNotice.hidden = true;
-        return;
-      } catch (error) {
-        lastError = error;
-      }
+            if (!response.ok) {
+                throw new Error("Gzip dataset unavailable");
+            }
+
+            if (!("DecompressionStream" in window)) {
+                throw new Error("Gzip is not supported");
+            }
+
+            const compressed = await response.arrayBuffer();
+
+            const stream = new Blob([compressed])
+                .stream()
+                .pipeThrough(new DecompressionStream("gzip"));
+
+            data = await new Response(stream).json();
+
+        } catch (error) {
+            const response = await fetch("bmtc-data.json");
+
+            if (!response.ok) {
+                throw new Error("BMTC database could not be loaded");
+            }
+
+            data = await response.json();
+        }
+
+        processBMTCData(data);
+
+        dataReady = true;
+
+        statusBox.textContent =
+            `${stopById.size.toLocaleString()} BMTC stops loaded.`;
+
+    } catch (error) {
+        console.error(error);
+        statusBox.textContent =
+            "BMTC database loading failed. Check your dataset file.";
     }
-    dataNotice.hidden = false;
-    const paragraph = dataNotice.querySelector("p");
-    paragraph.textContent = `${lastError?.message || "BMTC dataset could not be loaded."} Add a valid bmtc-data.json file to the repository.`;
-  }
+}
 
-  function showSuggestions(query, container, inputKind) {
-    container.replaceChildren();
-    const q = norm(query);
-    if (!q || !stops.length) return;
-    const matches = stops
-      .filter((stop) => norm(stop.name).includes(q))
-      .sort((a, b) => {
-        const aStarts = norm(a.name).startsWith(q) ? 0 : 1;
-        const bStarts = norm(b.name).startsWith(q) ? 0 : 1;
-        return aStarts - bStarts || a.name.localeCompare(b.name);
-      })
-      .slice(0, 8);
+function processBMTCData(data) {
+    if (!Array.isArray(data.stops) ||
+        !Array.isArray(data.routes)) {
+        throw new Error("Invalid BMTC database");
+    }
 
-    matches.forEach((stop) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "suggestion";
-      button.setAttribute("role", "option");
-      button.innerHTML = `<span>${escapeHtml(stop.name)}</span><small>Bengaluru BMTC stop</small>`;
-      button.addEventListener("click", () => {
-        if (inputKind === "start") {
-          selectedStart = stop;
-          startInput.value = stop.name;
-        } else {
-          selectedEnd = stop;
-          endInput.value = stop.name;
+    stopsByName.clear();
+    stopById.clear();
+    routesById.clear();
+
+    for (const stop of data.stops) {
+        const [id, name, latitude, longitude] = stop;
+
+        const item = {
+            id: String(id),
+            name: String(name),
+            latitude: Number(latitude),
+            longitude: Number(longitude)
+        };
+
+        stopById.set(item.id, item);
+
+        const key = normalizeName(item.name);
+
+        if (!stopsByName.has(key)) {
+            stopsByName.set(key, {
+                name: item.name,
+                ids: []
+            });
         }
-        container.replaceChildren();
-        updateClearButtons();
-      });
-      container.appendChild(button);
-    });
-  }
 
-  function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    })[char]);
-  }
+        stopsByName.get(key).ids.push(item.id);
+    }
 
-  function updateClearButtons() {
-    $("clearStart").hidden = !startInput.value;
-    $("clearEnd").hidden = !endInput.value;
-  }
+    for (const route of data.routes) {
+        const [routeId, number, name, description, variants] = route;
 
-  function findDirect(startId, endId) {
-    const found = [];
-    routes.forEach((route) => {
-      const from = route.stopIds.indexOf(startId);
-      const to = route.stopIds.indexOf(endId);
-      if (from !== -1 && to > from) {
-        found.push({ type: "direct", label: route.label, legs: [{ route, from, to }] });
-      }
-    });
-    return found;
-  }
+        const routeObject = {
+            id: String(routeId),
+            number: String(number),
+            name: String(name),
+            variants: variants || []
+        };
 
-  function findOneTransfer(startId, endId, directRouteIds) {
-    const found = [];
-    const maxResults = 30;
-    const routeA = routes.filter((r) => r.stopIds.includes(startId));
-    const routeB = routes.filter((r) => r.stopIds.includes(endId));
+        routesById.set(routeObject.id, routeObject);
+    }
+}
 
-    for (const a of routeA) {
-      const startIndex = a.stopIds.indexOf(startId);
-      for (const b of routeB) {
-        if (a.id === b.id || directRouteIds.has(a.id) && directRouteIds.has(b.id)) continue;
-        const endIndex = b.stopIds.indexOf(endId);
-        const commonStops = new Map();
-        b.stopIds.forEach((id, index) => {
-          if (index < endIndex && !commonStops.has(id)) commonStops.set(id, index);
+function normalizeName(name) {
+    return String(name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+}
+
+// -----------------------------
+// STOP SUGGESTIONS
+// -----------------------------
+
+function showSuggestions(input, box, type) {
+    const query = normalizeName(input.value);
+
+    box.innerHTML = "";
+
+    if (query.length < 2) return;
+
+    let count = 0;
+
+    for (const [key, stop] of stopsByName) {
+        if (!key.includes(query)) continue;
+
+        const item = document.createElement("div");
+        item.className = "suggestion-item";
+        item.textContent = stop.name;
+
+        item.addEventListener("click", () => {
+            input.value = stop.name;
+            box.innerHTML = "";
+
+            if (type === "from") {
+                selectedFrom = stop;
+            } else {
+                selectedTo = stop;
+            }
         });
-        for (let i = startIndex + 1; i < a.stopIds.length; i++) {
-          const transferId = a.stopIds[i];
-          if (!commonStops.has(transferId)) continue;
-          const secondIndex = commonStops.get(transferId);
-          const firstLeg = { route: a, from: startIndex, to: i };
-          const secondLeg = { route: b, from: secondIndex, to: endIndex };
-          found.push({ type: "transfer", label: `${a.label} + ${b.label}`, legs: [firstLeg, secondLeg], transferId });
-          if (found.length >= maxResults) return found;
-          break;
-        }
-      }
+
+        box.appendChild(item);
+
+        count++;
+
+        if (count >= 10) break;
     }
-    return found;
-  }
+}
 
-  function stopName(id) {
-    return stops.find((s) => s.id === id)?.name || id;
-  }
+fromInput.addEventListener("input", () => {
+    selectedFrom = null;
+    showSuggestions(fromInput, fromSuggestions, "from");
+});
 
-  function renderRoute(result) {
-    const card = document.createElement("article");
-    card.className = "route-card";
-    const top = document.createElement("div");
-    top.className = "route-top";
-    const left = document.createElement("div");
-    const number = document.createElement("div");
-    number.className = "route-number";
-    number.textContent = result.label;
-    const meta = document.createElement("div");
-    meta.className = "route-meta";
-    meta.textContent = result.type === "direct" ? "No bus change" : "One bus change";
-    left.append(number, meta);
-    const type = document.createElement("span");
-    type.className = "route-type";
-    type.textContent = result.type === "direct" ? "DIRECT" : "1 TRANSFER";
-    top.append(left, type);
-    card.appendChild(top);
+toInput.addEventListener("input", () => {
+    selectedTo = null;
+    showSuggestions(toInput, toSuggestions, "to");
+});
 
-    result.legs.forEach((leg, index) => {
-      const list = document.createElement("div");
-      list.className = "route-stops";
-      const first = document.createElement("div");
-      first.className = "route-stop endpoint";
-      first.textContent = stopName(leg.route.stopIds[leg.from]);
-      const last = document.createElement("div");
-      last.className = "route-stop endpoint";
-      last.textContent = stopName(leg.route.stopIds[leg.to]);
-      list.append(first, last);
-      card.appendChild(list);
-      if (index === 0 && result.type === "transfer") {
-        const transfer = document.createElement("div");
-        transfer.className = "transfer-note";
-        transfer.textContent = `Change buses at ${stopName(result.transferId)}`;
-        card.appendChild(transfer);
-      }
+document.addEventListener("click", event => {
+    if (!fromInput.contains(event.target) &&
+        !fromSuggestions.contains(event.target)) {
+        fromSuggestions.innerHTML = "";
+    }
+
+    if (!toInput.contains(event.target) &&
+        !toSuggestions.contains(event.target)) {
+        toSuggestions.innerHTML = "";
+    }
+});
+
+// -----------------------------
+// STOP MARKERS
+// -----------------------------
+
+function clearStopMarkers() {
+    stopMarkers.forEach(marker => map.removeLayer(marker));
+    stopMarkers = [];
+}
+
+function showJourneyStops() {
+    clearStopMarkers();
+
+    const start = stopById.get(selectedFrom.ids[0]);
+    const end = stopById.get(selectedTo.ids[0]);
+
+    if (!start || !end) return;
+
+    const startMarker = L.marker([
+        start.latitude,
+        start.longitude
+    ]).addTo(map).bindPopup("Starting stop: " + start.name);
+
+    const endMarker = L.marker([
+        end.latitude,
+        end.longitude
+    ]).addTo(map).bindPopup("Destination: " + end.name);
+
+    stopMarkers.push(startMarker, endMarker);
+
+    const bounds = L.latLngBounds([
+        [start.latitude, start.longitude],
+        [end.latitude, end.longitude]
+    ]);
+
+    map.fitBounds(bounds, { padding: [40, 40] });
+}
+
+// -----------------------------
+// LIVE FEED
+// -----------------------------
+
+async function fetchJSON(url) {
+    const response = await fetch(url, {
+        cache: "no-store"
     });
-    return card;
-  }
 
-  function searchRoutes() {
-    if (!selectedStart || !selectedEnd) {
-      alert("Please choose both starting and destination stops from the suggestions.");
-      return;
-    }
-    if (selectedStart.id === selectedEnd.id) {
-      alert("Starting stop and destination cannot be the same.");
-      return;
+    if (!response.ok) {
+        throw new Error("Live feed unavailable: " + response.status);
     }
 
-    const direct = findDirect(selectedStart.id, selectedEnd.id);
-    const directIds = new Set(direct.flatMap((r) => r.legs.map((leg) => leg.route.id)));
-    const transfers = findOneTransfer(selectedStart.id, selectedEnd.id, directIds);
-    const all = [...direct, ...transfers];
+    return response.json();
+}
 
-    resultsSection.hidden = false;
-    resultCount.textContent = `${all.length} option${all.length === 1 ? "" : "s"}`;
-    journeySummary.innerHTML = `<strong>${escapeHtml(selectedStart.name)}</strong><span>→</span><strong>${escapeHtml(selectedEnd.name)}</strong>`;
-    resultsList.replaceChildren();
+function getTripUpdates(data) {
+    const updates = new Map();
 
-    if (!all.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty-state";
-      empty.textContent = "No matching direct or one-transfer route was found in the loaded dataset. This does not mean no BMTC service exists; check that your route dataset is complete and up to date.";
-      resultsList.appendChild(empty);
+    for (const entity of data.entity || []) {
+        const tripUpdate = entity.tripUpdate;
+        const tripId = tripUpdate?.trip?.tripId;
+
+        if (!tripId) continue;
+
+        updates.set(String(tripId), tripUpdate);
+    }
+
+    return updates;
+}
+
+function getVehicleTrips(data) {
+    const vehicles = [];
+
+    for (const entity of data.entity || []) {
+        const vehicle = entity.vehicle;
+
+        if (!vehicle?.position || !vehicle?.trip?.tripId) {
+            continue;
+        }
+
+        vehicles.push(vehicle);
+    }
+
+    return vehicles;
+}
+
+// Check whether a bus has both selected stops ahead,
+// in the correct order.
+function servesJourney(tripUpdate) {
+    const updates = tripUpdate.stopTimeUpdate || [];
+
+    const startIds = new Set(selectedFrom.ids);
+    const endIds = new Set(selectedTo.ids);
+
+    let startFound = false;
+
+    for (const stopUpdate of updates) {
+        const stopId = String(stopUpdate.stopId || "");
+
+        if (!stopId) continue;
+
+        if (!startFound && startIds.has(stopId)) {
+            startFound = true;
+            continue;
+        }
+
+        if (startFound && endIds.has(stopId)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// -----------------------------
+// DISPLAY LIVE BUSES
+// -----------------------------
+
+function createBusIcon() {
+    return L.divIcon({
+        className: "",
+        html: '<div class="bus-marker">🚌</div>',
+        iconSize: [38, 38],
+        iconAnchor: [19, 19]
+    });
+}
+
+function updateBusMarker(vehicle, route, tripUpdate) {
+    const position = vehicle.position;
+
+    const lat = Number(position.latitude);
+    const lon = Number(position.longitude);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return;
+    }
+
+    const vehicleId =
+        vehicle.vehicle?.id ||
+        vehicle.vehicle?.label ||
+        vehicle.trip.tripId;
+
+    const markerText = [
+        "BMTC " + route.number,
+        "Bus: " + vehicleId,
+        "GPS position received"
+    ].join("<br>");
+
+    let marker = busMarkers.get(vehicleId);
+
+    if (!marker) {
+        marker = L.marker([lat, lon], {
+            icon: createBusIcon()
+        }).addTo(map);
+
+        busMarkers.set(vehicleId, marker);
     } else {
-      all.forEach((route) => resultsList.appendChild(renderRoute(route)));
+        marker.setLatLng([lat, lon]);
     }
-    resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
 
-  startInput.addEventListener("input", () => {
-    selectedStart = null;
-    showSuggestions(startInput.value, startSuggestions, "start");
-    updateClearButtons();
-  });
-  endInput.addEventListener("input", () => {
-    selectedEnd = null;
-    showSuggestions(endInput.value, endSuggestions, "end");
-    updateClearButtons();
-  });
-  $("clearStart").addEventListener("click", () => {
-    startInput.value = ""; selectedStart = null; startSuggestions.replaceChildren(); updateClearButtons(); startInput.focus();
-  });
-  $("clearEnd").addEventListener("click", () => {
-    endInput.value = ""; selectedEnd = null; endSuggestions.replaceChildren(); updateClearButtons(); endInput.focus();
-  });
-  $("searchBtn").addEventListener("click", searchRoutes);
-  document.addEventListener("click", (event) => {
-    if (!startSuggestions.contains(event.target) && event.target !== startInput) startSuggestions.replaceChildren();
-    if (!endSuggestions.contains(event.target) && event.target !== endInput) endSuggestions.replaceChildren();
-  });
+    marker.bindPopup(markerText);
+}
 
-  loadDataset();
-})();
+async function refreshLiveBuses() {
+    if (!searchActive || !selectedFrom || !selectedTo) {
+        return;
+    }
+
+    try {
+        statusBox.textContent = "Checking live BMTC buses...";
+
+        const [vehicleData, tripData] = await Promise.all([
+            fetchJSON(GPS_URL),
+            fetchJSON(TRIPS_URL)
+        ]);
+
+        const tripUpdates = getTripUpdates(tripData);
+        const vehicles = getVehicleTrips(vehicleData);
+
+        const found = new Set();
+        const now = Date.now() / 1000;
+
+        for (const vehicle of vehicles) {
+            const tripId = String(vehicle.trip.tripId);
+
+            const tripUpdate = tripUpdates.get(tripId);
+
+            if (!tripUpdate || !servesJourney(tripUpdate)) {
+                continue;
+            }
+
+            const routeId = String(vehicle.trip.routeId || "");
+            const route = routesById.get(routeId);
+
+            if (!route) {
+                continue;
+            }
+
+            const gpsTime = Number(vehicle.timestamp || 0);
+
+            if (!gpsTime || now - gpsTime > MAX_GPS_AGE ||
+                gpsTime > now + 60) {
+                continue;
+            }
+
+            const vehicleId =
+                vehicle.vehicle?.id ||
+                vehicle.vehicle?.label ||
+                tripId;
+
+            found.add(vehicleId);
+
+            updateBusMarker(vehicle, route, tripUpdate);
+        }
+
+        // Remove buses no longer matching the journey
+        for (const [id, marker] of busMarkers) {
+            if (!found.has(id)) {
+                map.removeLayer(marker);
+                busMarkers.delete(id);
+            }
+        }
+
+        resultsBox.innerHTML = "";
+
+        if (found.size === 0) {
+            statusBox.textContent =
+                "No verified live bus currently has both selected stops ahead. Try again later.";
+            return;
+        }
+
+        statusBox.textContent =
+            `${found.size} matching live bus(es) found.`;
+
+        const message = document.createElement("p");
+        message.textContent =
+            "Only buses with matching live trip updates and fresh GPS positions are shown.";
+
+        resultsBox.appendChild(message);
+
+    } catch (error) {
+        console.error(error);
+
+        statusBox.textContent =
+            "Live BMTC feed could not be reached. Please retry.";
+    }
+}
+
+// -----------------------------
+// SEARCH
+// -----------------------------
+
+async function searchBuses() {
+    if (!dataReady) {
+        statusBox.textContent = "Please wait for BMTC data to load.";
+        return;
+    }
+
+    if (!selectedFrom || !selectedTo) {
+        statusBox.textContent =
+            "Select both stops from the suggestions.";
+        return;
+    }
+
+    if (selectedFrom.name === selectedTo.name) {
+        statusBox.textContent =
+            "Starting stop and destination cannot be the same.";
+        return;
+    }
+
+    searchActive = true;
+
+    for (const marker of busMarkers.values()) {
+        map.removeLayer(marker);
+    }
+
+    busMarkers.clear();
+
+    resultsBox.innerHTML = "";
+
+    showJourneyStops();
+
+    await refreshLiveBuses();
+}
+
+searchBtn.addEventListener("click", searchBuses);
+
+// -----------------------------
+// START APP
+// -----------------------------
+
+initializeMap();
+loadBMTCData();
+
+setInterval(refreshLiveBuses, REFRESH_INTERVAL);
