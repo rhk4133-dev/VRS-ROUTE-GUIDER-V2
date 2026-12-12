@@ -2,60 +2,90 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071a35">
-  <title>VRS ROUTE GUIDER - Bengaluru</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071a35">
 
-  <link rel="stylesheet"
-        href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="css/style.css">
+<title>VRS ROUTE GUIDER - Routes</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+
+<link rel="stylesheet" href="css/style.css">
 </head>
+
 <body class="map-page">
 
-  <header class="topbar">
+<header class="topbar">
     <a class="brand" href="index.html">VRS <span>ROUTE GUIDER</span></a>
     <span class="city-label">BENGALURU</span>
-  </header>
+</header>
 
-  <main id="map-container">
-    <div id="map" aria-label="Bengaluru interactive map"></div>
+<main id="map-container">
 
-    <button class="map-search-button" id="searchToggle"
-            aria-label="Open search">⌕</button>
+    <div id="map"></div>
 
-    <form class="search-panel" id="searchForm">
-      <input id="searchInput" type="search"
-             placeholder="Search places or bus stops..."
-             autocomplete="off">
-      <button type="submit">Go</button>
-    </form>
+    <section class="map-journey-panel">
+        <form id="routeSearchForm">
+
+            <div class="location-input">
+                <span class="location-dot start-dot"></span>
+                <input
+                    id="routeStart"
+                    type="text"
+                    placeholder="Starting point"
+                    required
+                >
+            </div>
+
+            <div class="journey-connector"></div>
+
+            <div class="location-input">
+                <span class="location-dot end-dot"></span>
+                <input
+                    id="routeDestination"
+                    type="text"
+                    placeholder="Destination"
+                    required
+                >
+            </div>
+
+            <button class="primary-button" type="submit">
+                Find Route →
+            </button>
+
+        </form>
+    </section>
 
     <div class="map-controls">
-      <button id="zoomIn" aria-label="Zoom in">+</button>
-      <button id="zoomOut" aria-label="Zoom out">−</button>
-      <button id="resetMap" aria-label="Reset map">⌖</button>
+        <button id="zoomIn" aria-label="Zoom in">+</button>
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+        <button id="resetMap" aria-label="Reset map">⌖</button>
     </div>
 
-    <div class="map-status" id="mapStatus">Loading VRS map...</div>
-  </main>
+    <div class="map-status" id="mapStatus">
+        Loading VRS map...
+    </div>
 
-  <nav class="bottom-nav">
+</main>
+
+<nav class="bottom-nav">
     <a class="nav-item" href="index.html">
-      <span class="nav-icon">⌂</span>
-      <span>Home</span>
+        <span class="nav-icon">⌂</span>
+        <span>Home</span>
     </a>
-    <a class="nav-item active" href="route.html">
-      <span class="nav-icon">▣</span>
-      <span>Routes</span>
-    </a>
-  </nav>
 
-  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/search.js"></script>
-  <script src="js/buses.js"></script>
-  <script src="js/routes.js"></script>
+    <a class="nav-item active" href="route.html">
+        <span class="nav-icon">▣</span>
+        <span>Routes</span>
+    </a>
+</nav>
+
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<script src="js/map.js"></script>
+<script src="js/search.js"></script>
+<script src="js/buses.js"></script>
+<script src="js/routes.js"></script>
 
 </body>
 </html>
