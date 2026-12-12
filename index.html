@@ -2,36 +2,76 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071a35">
-  <title>VRS ROUTE GUIDER</title>
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071a35">
+<title>VRS ROUTE GUIDER</title>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body class="home-page">
 
-  <header class="topbar">
+<header class="topbar">
     <a class="brand" href="index.html">VRS <span>ROUTE GUIDER</span></a>
     <span class="city-label">BENGALURU</span>
-  </header>
+</header>
 
-  <main class="home-empty">
-    <button class="home-search" onclick="location.href='route.html'">
-      <span class="search-symbol">⌕</span>
-      <span class="sr-only">Open map search</span>
-    </button>
-  </main>
+<main class="home-content">
 
-  <nav class="bottom-nav">
+    <section class="journey-box">
+        <div class="journey-heading">
+            <h1>Where do you want to go?</h1>
+            <p>Plan your journey across Bengaluru.</p>
+        </div>
+
+        <form id="homeSearchForm">
+
+            <label for="startLocation">Starting point</label>
+            <div class="location-input">
+                <span class="location-dot start-dot"></span>
+                <input
+                    id="startLocation"
+                    type="text"
+                    placeholder="Enter starting location"
+                    required
+                >
+            </div>
+
+            <div class="journey-connector"></div>
+
+            <label for="destinationLocation">Destination</label>
+            <div class="location-input">
+                <span class="location-dot end-dot"></span>
+                <input
+                    id="destinationLocation"
+                    type="text"
+                    placeholder="Enter destination"
+                    required
+                >
+            </div>
+
+            <button class="primary-button" type="submit">
+                Search Routes
+                <span>→</span>
+            </button>
+
+            <p class="search-message" id="homeMessage"></p>
+        </form>
+    </section>
+
+</main>
+
+<nav class="bottom-nav">
     <a class="nav-item active" href="index.html">
-      <span class="nav-icon">⌂</span>
-      <span>Home</span>
+        <span class="nav-icon">⌂</span>
+        <span>Home</span>
     </a>
-    <a class="nav-item" href="route.html">
-      <span class="nav-icon">▣</span>
-      <span>Routes</span>
-    </a>
-  </nav>
 
+    <a class="nav-item" href="route.html">
+        <span class="nav-icon">▣</span>
+        <span>Routes</span>
+    </a>
+</nav>
+
+<script src="js/search.js"></script>
 </body>
 </html>
