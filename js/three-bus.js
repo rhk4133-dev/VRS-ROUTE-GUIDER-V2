@@ -2,21 +2,22 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-const BUS_MODEL_URL = new URL("../assets/city-bus.glb", import.meta.url);
+// Resolve the model relative to route.html, not the JS folder.
+const BUS_MODEL_URL = new URL(
+  "./assets/city-bus.glb",
+  window.location.href
+);
 
 const TEST_LOCATION = {
   longitude: 77.5946,
   latitude: 12.9716
 };
 
-const BUS_LENGTH_METERS = 10.5;
-
 let mapInstance;
 let scene;
 let camera;
 let renderer;
 let busGroup;
-let busOrigin;
 let busLoaded = false;
 
 function setStatus(message) {
@@ -24,66 +25,84 @@ function setStatus(message) {
   if (element) element.textContent = message;
 }
 
-function loadBusModel() {
-  const loader = new GLTFLoader();
+async function loadBusModel() {
+  setStatus("Downloading 3D bus model...");
 
-  fetch(BUS_MODEL_URL)
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error(
-          "Model request failed: HTTP " + response.status
-        );
-      }
+  try {
+    console.log("Bus model URL:", BUS_MODEL_URL.href);
 
-      return response.arrayBuffer();
-    })
-    .then((buffer) => {
-      if (buffer.byteLength < 20) {
-        throw new Error("The downloaded model file is too small.");
-      }
+    const response = await fetch(
+      BUS_MODEL_URL.href + "?v=3",
+      { cache: "no-store" }
+    );
 
-      const view = new DataView(buffer);
-
-      const magic = view.getUint32(0, true);
-      const version = view.getUint32(4, true);
-      const declaredLength = view.getUint32(8, true);
-
-      // GLB magic must be the ASCII value for glTF.
-      if (
-        magic !== 0x46546c67 ||
-        version !== 2 ||
-        declaredLength !== buffer.byteLength
-      ) {
-        throw new Error(
-          "Invalid GLB file. Check the uploaded city-bus.glb."
-        );
-      }
-
-      console.log(
-        "GLB file verified:",
-        buffer.byteLength,
-        "bytes"
+    if (!response.ok) {
+      throw new Error(
+        "HTTP " + response.status +
+        " while downloading " + BUS_MODEL_URL.href
       );
+    }
 
-      loader.parse(
-        buffer,
-        "",
-        (gltf) => {
-          addModelToScene(gltf);
-        },
-        (error) => {
-          console.error("GLB parser error:", error);
-          setStatus("3D model parsing failed. Check Console.");
+    const buffer = await response.arrayBuffer();
+
+    console.log("Downloaded model bytes:", buffer.byteLength);
+
+    // Expected uploaded file size is approximately 5.38 MB.
+    if (buffer.byteLength < 1000000) {
+      throw new Error(
+        "Wrong model response: " +
+        buffer.byteLength +
+        " bytes. Expected approximately 5.38 MB. URL: " +
+        BUS_MODEL_URL.href
+      );
+    }
+
+    const view = new DataView(buffer);
+
+    const magic = view.getUint32(0, true);
+    const version = view.getUint32(4, true);
+    const declaredLength = view.getUint32(8, true);
+
+    if (
+      magic !== 0x46546c67 ||
+      version !== 2 ||
+      declaredLength !== buffer.byteLength
+    ) {
+      throw new Error(
+        "The downloaded response is not a valid GLB 2.0 file."
+      );
+    }
+
+    setStatus("Parsing 3D bus model...");
+
+    const loader = new GLTFLoader();
+
+    loader.parse(
+      buffer,
+      new URL("./assets/", window.location.href).href,
+
+      (gltf) => {
+        try {
+          addModel(gltf);
+        } catch (error) {
+          console.error("Model setup error:", error);
+          setStatus("Bus model setup failed. Check Console.");
         }
-      );
-    })
-    .catch((error) => {
-      console.error("Bus model download error:", error);
-      setStatus(error.message);
-    });
+      },
+
+      (error) => {
+        console.error("GLB parsing error:", error);
+        setStatus("GLB parsing failed. Check browser Console.");
+      }
+    );
+
+  } catch (error) {
+    console.error("3D bus loading error:", error);
+    setStatus(error.message);
+  }
 }
 
-function addModelToScene(gltf) {
+function addModel(gltf) {
   const model = gltf.scene;
 
   model.updateMatrixWorld(true);
@@ -99,11 +118,10 @@ function addModelToScene(gltf) {
   );
 
   if (!Number.isFinite(longestDimension) || longestDimension <= 0) {
-    setStatus("The 3D bus model has invalid dimensions.");
-    return;
+    throw new Error("The bus model has invalid dimensions.");
   }
 
-  const scale = BUS_LENGTH_METERS / longestDimension;
+  const scale = 10.5 / longestDimension;
 
   model.scale.setScalar(scale);
 
@@ -113,8 +131,7 @@ function addModelToScene(gltf) {
     -center.z * scale
   );
 
-  // Convert the model's usual Y-up orientation
-  // into the map's Z-up orientation.
+  // Convert the GLTF model's up direction for the map.
   model.rotation.x = Math.PI / 2;
 
   model.traverse((object) => {
@@ -175,10 +192,15 @@ export function add3DBus(map) {
     render(gl, args) {
       if (!renderer || !busLoaded) return;
 
-      const mainMatrix =
-        args.defaultProjectionData.mainMatrix;
+      const matrix =
+        args.defaultProjectionData?.mainMatrix;
 
-      camera.projectionMatrix.fromArray(mainMatrix);
+      if (!matrix) {
+        console.error("MapLibre projection matrix unavailable.");
+        return;
+      }
+
+      camera.projectionMatrix.fromArray(matrix);
 
       camera.projectionMatrixInverse
         .copy(camera.projectionMatrix)
@@ -195,19 +217,20 @@ export function add3DBus(map) {
 export function updateBusPosition(longitude, latitude) {
   if (!mapInstance || !busGroup) return;
 
-  busOrigin = maplibregl.MercatorCoordinate.fromLngLat(
-    [longitude, latitude],
-    0
-  );
+  const position =
+    maplibregl.MercatorCoordinate.fromLngLat(
+      [longitude, latitude],
+      0
+    );
 
   const meterScale =
-    busOrigin.meterInMercatorCoordinateUnits();
+    position.meterInMercatorCoordinateUnits();
 
   const modelMatrix = new THREE.Matrix4()
     .makeTranslation(
-      busOrigin.x,
-      busOrigin.y,
-      busOrigin.z
+      position.x,
+      position.y,
+      position.z
     )
     .scale(
       new THREE.Vector3(
