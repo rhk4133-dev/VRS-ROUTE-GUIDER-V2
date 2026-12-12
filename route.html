@@ -1,7 +1,6 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,15 +8,16 @@
   <title>VRS ROUTE GUIDER | Bengaluru</title>
 
   <link
-    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
     rel="stylesheet"
+    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
   >
 
-  <!-- Three.js module import mapping -->
+  <!-- Use the same Three.js version throughout -->
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
     }
   }
   </script>
@@ -29,8 +29,7 @@
       box-sizing: border-box;
     }
 
-    html,
-    body {
+    html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -57,7 +56,6 @@
       background: #0b1c33;
       border: 1px solid #294663;
       border-radius: 12px;
-
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -151,9 +149,7 @@
 
   <header class="topbar">
     <div class="brand">VRS ROUTE GUIDER</div>
-
     <div class="city">BENGALURU · BMTC</div>
-
     <a href="index.html" class="back">← Home</a>
   </header>
 
@@ -165,7 +161,7 @@
     <button class="close-panel" id="closePanel">×</button>
     <h2>BMTC Bus</h2>
     <p>3D bus test mode</p>
-    <p>Live GPS connection is not enabled yet.</p>
+    <p>Live GPS is not connected yet.</p>
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
@@ -173,24 +169,20 @@
   <script type="module">
     const status = document.getElementById("mapStatus");
 
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(
+      window.location.search
+    );
 
     const start = params.get("start");
     const destination = params.get("destination");
 
     const map = new maplibregl.Map({
       container: "map",
-
       style: "https://tiles.openfreemap.org/styles/dark",
-
       center: [77.5946, 12.9716],
-
-      zoom: 13,
-
-      pitch: 55,
-
+      zoom: 15,
+      pitch: 60,
       bearing: 0,
-
       antialias: true
     });
 
@@ -207,16 +199,16 @@
 
         busModule.add3DBus(map);
 
-        if (start && destination) {
-          console.log("Journey:", start, "to", destination);
-        }
-
+        console.log("Journey:", start, "to", destination);
       } catch (error) {
-        console.error("3D bus module error:", error);
-
+        console.error("3D module initialization error:", error);
         status.textContent =
-          "3D module failed. Open browser Console for details.";
+          "3D module initialization failed. Check Console.";
       }
+    });
+
+    map.on("error", (event) => {
+      console.warn("MapLibre message:", event.error);
     });
 
     document
@@ -224,7 +216,6 @@
       .addEventListener("click", () => {
         document.getElementById("busPanel").style.display = "none";
       });
-
   </script>
 
 </body>
