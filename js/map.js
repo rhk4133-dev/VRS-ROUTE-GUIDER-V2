@@ -1,9 +1,11 @@
 
 import { showBmtcRouteInfo } from "./routes.js";
+import { initializeBusSystem } from "./buses.js";
+import { add3DBus } from "./three-bus.js";
 
 /* =====================================================
    VRS ROUTE GUIDER V2
-   Bengaluru map and journey information
+   Main Bengaluru map
 ===================================================== */
 
 const BENGALURU_CENTER = [77.5946, 12.9716];
@@ -11,7 +13,6 @@ const BENGALURU_CENTER = [77.5946, 12.9716];
 const mapStatus = document.getElementById("mapStatus");
 const journeyFrom = document.getElementById("journeyFrom");
 const journeyTo = document.getElementById("journeyTo");
-
 const busPanel = document.getElementById("busPanel");
 const closeBusPanel = document.getElementById("closeBusPanel");
 
@@ -21,7 +22,7 @@ function updateStatus(message) {
   }
 }
 
-/* Read selected journey */
+/* Read journey selected on homepage */
 
 let journey = null;
 
@@ -30,24 +31,23 @@ try {
     sessionStorage.getItem("vrsJourney") || "null"
   );
 } catch (error) {
-  console.error("Could not read journey:", error);
+  console.error("Journey reading error:", error);
 }
 
 if (journey) {
-  journeyFrom.textContent = journey.from;
-  journeyTo.textContent = journey.to;
+  if (journeyFrom) journeyFrom.textContent = journey.from;
+  if (journeyTo) journeyTo.textContent = journey.to;
 } else {
-  journeyFrom.textContent = "Not selected";
-  journeyTo.textContent = "Not selected";
+  if (journeyFrom) journeyFrom.textContent = "Not selected";
+  if (journeyTo) journeyTo.textContent = "Not selected";
 }
 
-/* Create journey information button */
+/* Journey information button */
 
 const journeyButton = document.createElement("button");
 
 journeyButton.type = "button";
 journeyButton.textContent = "Journey information";
-
 journeyButton.style.position = "absolute";
 journeyButton.style.zIndex = "7";
 journeyButton.style.top = "90px";
@@ -66,7 +66,7 @@ journeyButton.addEventListener("click", () => {
   showBmtcRouteInfo(journey);
 });
 
-/* Close journey information panel */
+/* Close information panel */
 
 if (closeBusPanel && busPanel) {
   closeBusPanel.addEventListener("click", () => {
@@ -74,26 +74,17 @@ if (closeBusPanel && busPanel) {
   });
 }
 
-/* Create map */
+/* Initialize MapLibre */
 
 const map = new maplibregl.Map({
   container: "map",
-
-  style:
-    "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-
+  style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   center: BENGALURU_CENTER,
-
-  zoom: 11.5,
-
-  pitch: 45,
-
+  zoom: 15,
+  pitch: 55,
   bearing: 0,
-
   antialias: true
 });
-
-/* Map controls */
 
 map.addControl(
   new maplibregl.NavigationControl({
@@ -110,52 +101,59 @@ map.addControl(
   "bottom-right"
 );
 
-/* Journey markers */
+/* Add start and destination markers */
 
 function addJourneyMarker(coordinates, color, title) {
-  return new maplibregl.Marker({
-    color
-  })
+  return new maplibregl.Marker({ color })
     .setLngLat(coordinates)
     .setPopup(
-      new maplibregl.Popup({
-        offset: 25
-      }).setText(title)
+      new maplibregl.Popup({ offset: 25 }).setText(title)
     )
     .addTo(map);
 }
 
-/* Draw road route */
+/* Validate journey coordinates */
 
-async function drawJourneyRoad() {
-  if (!journey) {
-    updateStatus(
-      "Bengaluru map loaded. Select a journey from the homepage."
-    );
-    return;
-  }
+function getJourneyCoordinates() {
+  if (!journey) return null;
 
   const fromLon = Number(journey.fromLon);
   const fromLat = Number(journey.fromLat);
   const toLon = Number(journey.toLon);
   const toLat = Number(journey.toLat);
 
-  const coordinates = [
-    fromLon,
-    fromLat,
-    toLon,
-    toLat
-  ];
+  const values = [fromLon, fromLat, toLon, toLat];
 
-  if (!coordinates.every(Number.isFinite)) {
+  if (!values.every(Number.isFinite)) return null;
+
+  if (
+    fromLat < -90 || fromLat > 90 ||
+    toLat < -90 || toLat > 90 ||
+    fromLon < -180 || fromLon > 180 ||
+    toLon < -180 || toLon > 180
+  ) {
+    return null;
+  }
+
+  return {
+    start: [fromLon, fromLat],
+    end: [toLon, toLat]
+  };
+}
+
+/* Draw road route */
+
+async function drawJourneyRoad() {
+  const coordinates = getJourneyCoordinates();
+
+  if (!coordinates) {
     updateStatus(
-      "Journey coordinates are missing. Please select both locations again."
+      "Bengaluru map loaded. Select both locations again to display your journey."
     );
     return;
   }
 
-  const start = [fromLon, fromLat];
-  const end = [toLon, toLat];
+  const { start, end } = coordinates;
 
   addJourneyMarker(
     start,
@@ -169,32 +167,29 @@ async function drawJourneyRoad() {
     "Destination: " + journey.to
   );
 
-  map.fitBounds(
-    [start, end],
-    {
-      padding: {
-        top: 120,
-        bottom: 100,
-        left: 80,
-        right: 80
-      },
-      maxZoom: 15,
-      duration: 1200
-    }
-  );
+  map.fitBounds([start, end], {
+    padding: {
+      top: 130,
+      bottom: 100,
+      left: 80,
+      right: 80
+    },
+    maxZoom: 16,
+    duration: 1200
+  });
 
   updateStatus("Loading road route...");
 
   try {
     const url =
       "https://router.project-osrm.org/route/v1/driving/" +
-      `${fromLon},${fromLat};${toLon},${toLat}` +
+      `${start[0]},${start[1]};${end[0]},${end[1]}` +
       "?overview=full&geometries=geojson";
 
     const response = await fetch(url);
 
     if (!response.ok) {
-      throw new Error("Road routing service unavailable");
+      throw new Error("Road routing service unavailable.");
     }
 
     const data = await response.json();
@@ -204,16 +199,15 @@ async function drawJourneyRoad() {
       !data.routes ||
       data.routes.length === 0
     ) {
-      throw new Error("No road route found");
+      throw new Error("No road route found.");
     }
-
-    const routeGeometry = data.routes[0].geometry;
 
     map.addSource("journey-road", {
       type: "geojson",
       data: {
         type: "Feature",
-        geometry: routeGeometry
+        properties: {},
+        geometry: data.routes[0].geometry
       }
     });
 
@@ -221,12 +215,10 @@ async function drawJourneyRoad() {
       id: "journey-road-line",
       type: "line",
       source: "journey-road",
-
       layout: {
         "line-join": "round",
         "line-cap": "round"
       },
-
       paint: {
         "line-color": "#35a5ff",
         "line-width": 5,
@@ -234,12 +226,12 @@ async function drawJourneyRoad() {
       }
     });
 
-    const distanceKm = (
+    const distance = (
       data.routes[0].distance / 1000
     ).toFixed(1);
 
     updateStatus(
-      `Road route displayed: ${distanceKm} km. Not a confirmed BMTC route.`
+      `Road route displayed: ${distance} km. This is not a confirmed BMTC bus route.`
     );
 
   } catch (error) {
@@ -251,10 +243,40 @@ async function drawJourneyRoad() {
   }
 }
 
-/* Map loaded */
+/* Load map and connect 3D bus */
 
 map.on("load", async () => {
   console.log("VRS Bengaluru map loaded.");
+
+  /* Connect bus marker system */
+
+  initializeBusSystem(map);
+
+  /* Add one stationary 3D demonstration bus */
+
+  const coordinates = getJourneyCoordinates();
+
+  const busLocation = coordinates
+    ? {
+        longitude: coordinates.start[0],
+        latitude: coordinates.start[1]
+      }
+    : {
+        longitude: BENGALURU_CENTER[0],
+        latitude: BENGALURU_CENTER[1]
+      };
+
+  try {
+    add3DBus(map, busLocation);
+  } catch (error) {
+    console.error("3D bus setup error:", error);
+
+    updateStatus(
+      "Map loaded, but the 3D bus could not be added."
+    );
+  }
+
+  /* Draw selected journey */
 
   if (journey) {
     await drawJourneyRoad();
@@ -265,7 +287,7 @@ map.on("load", async () => {
   }
 });
 
-/* Map errors */
+/* Map error handling */
 
 map.on("error", (event) => {
   console.error("Map error:", event.error || event);
