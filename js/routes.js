@@ -1,8 +1,5 @@
 
-/* =========================================================
-   VRS ROUTE GUIDER
-   BMTC journey planner
-   ========================================================= */
+/* VRS ROUTE GUIDER - BMTC JOURNEY PLANNER */
 
 const VRS_BMTC_API =
   "https://api.reclaim.city/transit/v1/plan";
@@ -19,31 +16,24 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.style.display = "none";
   });
 
-  function makeElement(tag, className, text) {
+  function el(tag, className, text) {
     const node = document.createElement(tag);
-
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
-
     return node;
   }
 
-  function showError(message) {
-    results.replaceChildren(
-      makeElement("div", "loading-message", message)
-    );
+  function message(text) {
+    results.replaceChildren(el("div", "loading-message", text));
   }
 
   function addLeg(card, leg) {
     if (leg.role === "change") {
       card.appendChild(
-        makeElement(
+        el(
           "div",
           "transfer-label",
-          "↔ Change bus · Walk " +
-          (leg.walk_min ?? 0) +
-          " min" +
-          (leg.walk_m ? " (" + leg.walk_m + " m)" : "")
+          "↔ Change bus · Walk " + (leg.walk_min ?? 0) + " min"
         )
       );
       return;
@@ -51,22 +41,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!leg.bus) return;
 
-    const box = makeElement("div", "journey-leg");
+    const box = el("div", "journey-leg");
 
     box.appendChild(
-      makeElement("span", "bus-number", "🚌 " + leg.bus)
+      el("span", "bus-number", "🚌 " + leg.bus)
     );
 
     box.appendChild(
-      makeElement(
-        "div",
-        "leg-line",
-        "Towards: " + (leg.towards || "Not available")
-      )
+      el("div", "leg-line", "Towards: " + (leg.towards || "Not available"))
     );
 
     box.appendChild(
-      makeElement(
+      el(
         "div",
         "leg-line",
         "Board: " + (leg.board || "Not available") +
@@ -75,7 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     box.appendChild(
-      makeElement(
+      el(
         "div",
         "leg-line",
         "Get down: " + (leg.alight || "Not available") +
@@ -84,47 +70,20 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (leg.stops !== undefined) {
-      box.appendChild(
-        makeElement(
-          "div",
-          "leg-frequency",
-          leg.stops + " stops"
-        )
-      );
+      box.appendChild(el("div", "leg-frequency", leg.stops + " stops"));
     }
 
     if (leg.every_min) {
       box.appendChild(
-        makeElement(
-          "div",
-          "leg-frequency",
-          "Timetable frequency: every " + leg.every_min + " min"
-        )
-      );
-    }
-
-    if (Array.isArray(leg.other_routes_same_stretch) &&
-        leg.other_routes_same_stretch.length) {
-      box.appendChild(
-        makeElement(
-          "div",
-          "leg-frequency",
-          "Other routes: " + leg.other_routes_same_stretch.join(", ")
-        )
+        el("div", "leg-frequency", "Every " + leg.every_min + " min (timetable)")
       );
     }
 
     if (leg.map) {
-      const link = makeElement(
-        "a",
-        "route-map-link",
-        "View bus route ↗"
-      );
-
+      const link = el("a", "route-map-link", "View bus route ↗");
       link.href = leg.map;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-
       box.appendChild(link);
     }
 
@@ -146,74 +105,64 @@ document.addEventListener("DOMContentLoaded", () => {
       : [];
 
     if (!options.length) {
-      showError("No BMTC journeys were found for these locations.");
+      message("No BMTC journeys found.");
       return;
     }
 
     options.forEach((option, index) => {
       const best = option.label === "Best" || index === 0;
 
-      const card = makeElement(
+      const card = el(
         "article",
         "journey-card" + (best ? " best" : "")
       );
 
-      const top = makeElement("div", "journey-card-top");
+      const top = el("div", "journey-card-top");
 
       top.appendChild(
-        makeElement(
-          "span",
-          "journey-tag",
-          best ? "★ BEST JOURNEY" : "ALTERNATIVE " + index
-        )
+        el("span", "journey-tag", best ? "★ BEST JOURNEY" : "ALTERNATIVE " + index)
       );
 
       top.appendChild(
-        makeElement(
-          "span",
-          "journey-duration",
-          (option.total_min ?? "--") + " min"
-        )
+        el("span", "journey-duration", (option.total_min ?? "--") + " min")
       );
 
       card.appendChild(top);
 
       card.appendChild(
-        makeElement(
+        el(
           "div",
           "journey-time",
-          (option.leave || "--:--") +
-          " → " +
-          (option.arrive || "--:--")
+          (option.leave || "--:--") + " → " + (option.arrive || "--:--")
         )
       );
 
       card.appendChild(
-        makeElement(
+        el(
           "div",
           "journey-meta",
-          (option.changes ?? 0) +
-          " changes · " +
-          (option.walk_min ?? 0) +
-          " min walking · " +
-          (option.ride_min ?? "--") +
-          " min riding"
+          (option.changes ?? 0) + " changes · " +
+          (option.walk_min ?? 0) + " min walking · " +
+          (option.ride_min ?? "--") + " min riding"
         )
       );
 
-      if (Array.isArray(option.legs)) {
-        option.legs.forEach(leg => addLeg(card, leg));
-      }
+      (option.legs || []).forEach(leg => addLeg(card, leg));
 
       results.appendChild(card);
     });
+
+    // Start live bus tracking for the routes in these options.
+    if (typeof startVrsLiveBuses === "function") {
+      startVrsLiveBuses(options);
+    }
   }
 
   async function searchBmtc() {
     const journey = getVrsJourney();
 
     if (!journey.start || !journey.destination) {
-      showError("Go back to the home page and enter your locations.");
+      message("Return to the home page and enter your locations.");
       return;
     }
 
@@ -222,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
         journey.start + " → " + journey.destination;
     }
 
-    showError("Searching available BMTC journeys...");
+    message("Finding BMTC journeys...");
 
     const params = new URLSearchParams({
       system: "bmtc",
@@ -238,21 +187,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await response.json();
 
       if (!response.ok || data.error) {
-        throw new Error(
-          data.error || "BMTC service returned " + response.status
-        );
+        throw new Error(data.error || "BMTC service error.");
       }
 
       showJourneys(data);
 
     } catch (error) {
-      console.error("VRS BMTC planner error:", error);
-
-      showError(
-        "Could not load BMTC journeys. " +
-        error.message +
-        " Please try again."
-      );
+      console.error("VRS BMTC planner:", error);
+      message("Could not load BMTC journeys: " + error.message);
     }
   }
 
