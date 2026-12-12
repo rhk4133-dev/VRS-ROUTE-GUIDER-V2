@@ -1,301 +1,168 @@
 
-const JOURNEY_KEY = "vrsJourney";
+/* VRS ROUTE GUIDER - Location Search */
 
-function showHomeMessage(message) {
-    const element = document.getElementById("homeMessage");
-    if (element) element.textContent = message;
+const VRS_JOURNEY_KEY = "vrsJourney";
+
+function getVrsJourney() {
+  const params = new URLSearchParams(window.location.search);
+
+  let start = params.get("start");
+  let destination = params.get("destination");
+
+  if (!start || !destination) {
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem(VRS_JOURNEY_KEY)
+      );
+
+      start = start || saved?.start;
+      destination = destination || saved?.destination;
+    } catch (error) {
+      console.warn("Could not read saved journey.");
+    }
+  }
+
+  return { start, destination };
 }
 
-// ========================================
-// HOME PAGE SEARCH
-// ========================================
-
+// Home page
 const homeForm = document.getElementById("homeSearchForm");
 
 if (homeForm) {
-    homeForm.addEventListener("submit", (event) => {
-        event.preventDefault();
+  homeForm.addEventListener("submit", event => {
+    event.preventDefault();
 
-        const start =
-            document.getElementById("startLocation").value.trim();
+    const start = document
+      .getElementById("startLocation")
+      .value.trim();
 
-        const destination =
-            document.getElementById("destinationLocation").value.trim();
+    const destination = document
+      .getElementById("destinationLocation")
+      .value.trim();
 
-        if (!start || !destination) {
-            showHomeMessage("Enter both locations.");
-            return;
-        }
+    if (!start || !destination) {
+      alert("Please enter both locations.");
+      return;
+    }
 
-        if (start.toLowerCase() === destination.toLowerCase()) {
-            showHomeMessage("Choose two different locations.");
-            return;
-        }
+    if (start.toLowerCase() === destination.toLowerCase()) {
+      alert("Starting location and destination cannot be the same.");
+      return;
+    }
 
-        const journey = { start, destination };
+    sessionStorage.setItem(
+      VRS_JOURNEY_KEY,
+      JSON.stringify({ start, destination })
+    );
 
-        sessionStorage.setItem(
-            JOURNEY_KEY,
-            JSON.stringify(journey)
-        );
+    const query = new URLSearchParams({ start, destination });
 
-        window.location.href =
-            "route.html?start=" + encodeURIComponent(start) +
-            "&destination=" + encodeURIComponent(destination);
-    });
+    window.location.href = "route.html?" + query.toString();
+  });
 }
 
-// ========================================
-// ROUTE PAGE SEARCH
-// ========================================
+// Map page: find the two places and show markers.
+async function geocodeVrsLocation(place) {
+  const query = place + ", Bengaluru, Karnataka, India";
 
-const routeForm = document.getElementById("routeSearchForm");
-
-if (routeForm) {
-    routeForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const start =
-            document.getElementById("routeStart").value.trim();
-
-        const destination =
-            document.getElementById("routeDestination").value.trim();
-
-        if (!start || !destination) return;
-
-        await findJourney(start, destination);
+  const url =
+    "https://nominatim.openstreetmap.org/search?" +
+    new URLSearchParams({
+      q: query,
+      format: "json",
+      limit: "1",
+      countrycodes: "in"
     });
 
-    // Restore searched locations from URL.
-    const params = new URLSearchParams(window.location.search);
+  const response = await fetch(url);
 
-    const start = params.get("start");
-    const destination = params.get("destination");
+  if (!response.ok) {
+    throw new Error("Location search failed.");
+  }
 
-    if (start) {
-        document.getElementById("routeStart").value = start;
-    }
+  const results = await response.json();
 
-    if (destination) {
-        document.getElementById("routeDestination").value = destination;
-    }
+  if (!results.length) {
+    throw new Error("Could not find: " + place);
+  }
 
-    // If route.html was opened from Home, map.js calls this on map load.
-    window.loadSavedJourney = function() {
-        if (start && destination) {
-            findJourney(start, destination);
-        } else {
-            const saved = sessionStorage.getItem(JOURNEY_KEY);
-
-            if (saved) {
-                try {
-                    const journey = JSON.parse(saved);
-
-                    document.getElementById("routeStart").value =
-                        journey.start || "";
-
-                    document.getElementById("routeDestination").value =
-                        journey.destination || "";
-
-                    if (journey.start && journey.destination) {
-                        findJourney(
-                            journey.start,
-                            journey.destination
-                        );
-                    }
-                } catch (error) {
-                    console.error("Invalid saved journey", error);
-                }
-            }
-        }
-    };
+  return {
+    name: results[0].display_name,
+    coordinates: [
+      Number(results[0].lon),
+      Number(results[0].lat)
+    ]
+  };
 }
 
-// ========================================
-// GEOCODE LOCATION
-// ========================================
+let vrsStartMarker = null;
+let vrsDestinationMarker = null;
 
-async function getLocation(query) {
-    const url =
-        "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=" +
-        encodeURIComponent(query + ", Bengaluru");
+async function loadJourneyLocations() {
+  const journey = getVrsJourney();
 
-    const response = await fetch(url);
+  if (!journey.start || !journey.destination) {
+    console.warn("No journey locations were supplied.");
+    return;
+  }
 
-    if (!response.ok) {
-        throw new Error("Location search unavailable");
-    }
+  const summary = document.getElementById("journeySummary");
 
-    const results = await response.json();
+  if (summary) {
+    summary.textContent =
+      journey.start + " → " + journey.destination;
+  }
 
-    if (!results.length) {
-        throw new Error("Location not found: " + query);
-    }
+  try {
+    const [start, destination] = await Promise.all([
+      geocodeVrsLocation(journey.start),
+      geocodeVrsLocation(journey.destination)
+    ]);
 
-    return {
-        name: query,
-        longitude: Number(results[0].lon),
-        latitude: Number(results[0].lat)
-    };
-}
+    if (vrsStartMarker) vrsStartMarker.remove();
+    if (vrsDestinationMarker) vrsDestinationMarker.remove();
 
-// ========================================
-// DRAW JOURNEY ROUTE
-// ========================================
+    vrsStartMarker = new maplibregl.Marker({
+      color: "#24b47e"
+    })
+      .setLngLat(start.coordinates)
+      .setPopup(new maplibregl.Popup().setText("Start: " + journey.start))
+      .addTo(vrsMap);
 
-let startMarker = null;
-let destinationMarker = null;
-
-async function findJourney(startName, destinationName) {
-    const status = document.getElementById("mapStatus");
-
-    status.textContent = "Finding your locations...";
-
-    try {
-        const [start, destination] = await Promise.all([
-            getLocation(startName),
-            getLocation(destinationName)
-        ]);
-
-        const startCoordinates = [
-            start.longitude,
-            start.latitude
-        ];
-
-        const destinationCoordinates = [
-            destination.longitude,
-            destination.latitude
-        ];
-
-        // Remove old markers.
-        if (startMarker) startMarker.remove();
-        if (destinationMarker) destinationMarker.remove();
-
-        // Starting point marker.
-        const startElement = document.createElement("div");
-        startElement.style.cssText =
-            "width:18px;height:18px;border:4px solid white;" +
-            "border-radius:50%;background:#16a36a;" +
-            "box-shadow:0 2px 8px #0005;";
-
-        startMarker = new maplibregl.Marker({
-            element: startElement
-        })
-        .setLngLat(startCoordinates)
-        .setPopup(new maplibregl.Popup().setText("START: " + startName))
-        .addTo(vrsMap);
-
-        // Destination marker.
-        const destinationElement = document.createElement("div");
-        destinationElement.style.cssText =
-            "width:18px;height:18px;border:4px solid white;" +
-            "border-radius:50%;background:#d83b50;" +
-            "box-shadow:0 2px 8px #0005;";
-
-        destinationMarker = new maplibregl.Marker({
-            element: destinationElement
-        })
-        .setLngLat(destinationCoordinates)
-        .setPopup(
-            new maplibregl.Popup().setText("DESTINATION: " + destinationName)
+    vrsDestinationMarker = new maplibregl.Marker({
+      color: "#ef5350"
+    })
+      .setLngLat(destination.coordinates)
+      .setPopup(
+        new maplibregl.Popup().setText(
+          "Destination: " + journey.destination
         )
-        .addTo(vrsMap);
+      )
+      .addTo(vrsMap);
 
-        status.textContent = "Connecting both locations...";
+    const bounds = new maplibregl.LngLatBounds();
 
-        // Get a road route from OSRM.
-        const routeURL =
-            "https://router.project-osrm.org/route/v1/driving/" +
-            start.longitude + "," + start.latitude + ";" +
-            destination.longitude + "," + destination.latitude +
-            "?overview=full&geometries=geojson";
+    bounds.extend(start.coordinates);
+    bounds.extend(destination.coordinates);
 
-        const routeResponse = await fetch(routeURL);
+    vrsMap.fitBounds(bounds, {
+      padding: {
+        top: 90,
+        bottom: 100,
+        left: window.innerWidth > 600 ? 440 : 45,
+        right: 65
+      },
+      maxZoom: 14,
+      duration: 1200
+    });
 
-        if (!routeResponse.ok) {
-            throw new Error("Route service unavailable");
-        }
+  } catch (error) {
+    console.error("VRS location error:", error);
 
-        const routeData = await routeResponse.json();
-
-        if (!routeData.routes || !routeData.routes.length) {
-            throw new Error("No connecting route found");
-        }
-
-        const route = routeData.routes[0];
-
-        const routeFeature = {
-            type: "Feature",
-            properties: {},
-            geometry: route.geometry
-        };
-
-        // Add or update route line.
-        if (vrsMap.getSource("vrs-journey")) {
-            vrsMap.getSource("vrs-journey").setData({
-                type: "FeatureCollection",
-                features: [routeFeature]
-            });
-        } else {
-            vrsMap.addSource("vrs-journey", {
-                type: "geojson",
-                data: {
-                    type: "FeatureCollection",
-                    features: [routeFeature]
-                }
-            });
-
-            vrsMap.addLayer({
-                id: "vrs-journey-line",
-                type: "line",
-                source: "vrs-journey",
-                layout: {
-                    "line-cap": "round",
-                    "line-join": "round"
-                },
-                paint: {
-                    "line-color": "#1677ff",
-                    "line-width": 5,
-                    "line-opacity": 0.9
-                }
-            });
-        }
-
-        // Fit map around both locations.
-        const bounds = new maplibregl.LngLatBounds();
-
-        route.geometry.coordinates.forEach(point => {
-            bounds.extend(point);
-        });
-
-        vrsMap.fitBounds(bounds, {
-            padding: {
-                top: 190,
-                bottom: 90,
-                left: 55,
-                right: 55
-            },
-            maxZoom: 15,
-            duration: 1200
-        });
-
-        const distanceKm = (route.distance / 1000).toFixed(1);
-
-        status.textContent =
-            startName + " → " + destinationName +
-            " · Road distance: " + distanceKm + " km";
-
-        sessionStorage.setItem(
-            JOURNEY_KEY,
-            JSON.stringify({
-                start: startName,
-                destination: destinationName
-            })
-        );
-
-    } catch (error) {
-        console.error(error);
-
-        status.textContent = error.message;
+    if (summary) {
+      summary.textContent =
+        "Journey: " + journey.start + " → " + journey.destination +
+        ". Map location could not be found.";
     }
+  }
 }
