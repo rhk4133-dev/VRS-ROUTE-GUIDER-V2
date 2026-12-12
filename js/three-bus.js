@@ -3,219 +3,283 @@
    VRS ROUTE GUIDER V2
    File: js/three-bus.js
 
-   Loads the existing city-bus.glb model into MapLibre.
-   This is a stationary visual test model, not a live bus.
+   Loads one real GLB bus model into MapLibre.
 ========================================================= */
 
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as THREE from
+  "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
 
-const BUS_MODEL_URL = new URL("../assets/city-bus.glb", import.meta.url);
+import { GLTFLoader } from
+  "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js";
+
+/* Bengaluru demonstration location */
 
 const BUS_LOCATION = {
   longitude: 77.5946,
-  latitude: 12.9716
+  latitude: 12.9716,
+  altitude: 0
 };
 
-const BUS_LENGTH_METERS = 12;
+/* Your existing GitHub model */
 
-export function addThreeDBusLayer(map) {
-  if (!map) {
-    console.error("VRS: Map was not provided.");
-    return;
-  }
+const BUS_MODEL_URL = new URL(
+  "../assets/city-bus.glb",
+  import.meta.url
+).href;
 
-  if (map.getLayer("vrs-3d-bus")) {
-    console.log("VRS: 3D bus layer already exists.");
-    return;
-  }
+/* Add the 3D bus to the map */
 
-  const status = document.getElementById("mapStatus");
+export function add3DBus(map, options = {}) {
 
-  function showStatus(message) {
-    if (status) status.textContent = message;
-  }
+  const location = {
+    longitude: options.longitude ?? BUS_LOCATION.longitude,
+    latitude: options.latitude ?? BUS_LOCATION.latitude,
+    altitude: options.altitude ?? BUS_LOCATION.altitude
+  };
 
-  const origin = maplibreMercatorLocation();
+  const modelTransform = maplibregl.MercatorCoordinate.fromLngLat(
+    {
+      lng: location.longitude,
+      lat: location.latitude
+    },
+    location.altitude
+  );
 
-  function maplibreMercatorLocation() {
-    return maplibregl.MercatorCoordinate.fromLngLat(
-      [BUS_LOCATION.longitude, BUS_LOCATION.latitude],
-      0
-    );
-  }
-
-  const modelLayer = {
+  const customLayer = {
     id: "vrs-3d-bus",
     type: "custom",
     renderingMode: "3d",
 
-    renderer: null,
     camera: null,
     scene: null,
+    renderer: null,
     busModel: null,
+    modelLoaded: false,
 
     onAdd(mapInstance, gl) {
-      try {
-        this.scene = new THREE.Scene();
 
-        this.camera = new THREE.Camera();
+      this.map = mapInstance;
 
-        this.renderer = new THREE.WebGLRenderer({
-          canvas: mapInstance.getCanvas(),
-          context: gl,
-          antialias: true
-        });
+      this.camera = new THREE.Camera();
+      this.scene = new THREE.Scene();
 
-        this.renderer.autoClear = false;
-        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      /* Lighting */
 
-        this.scene.add(
-          new THREE.HemisphereLight(
-            0xffffff,
-            0x46546b,
-            2.2
-          )
-        );
+      const ambientLight = new THREE.AmbientLight(
+        0xffffff,
+        1.8
+      );
 
-        const sunlight = new THREE.DirectionalLight(
-          0xffffff,
-          2.5
-        );
+      this.scene.add(ambientLight);
 
-        sunlight.position.set(-30, -50, 100);
-        this.scene.add(sunlight);
+      const sunlight = new THREE.DirectionalLight(
+        0xffffff,
+        2.5
+      );
 
-        const loader = new GLTFLoader();
+      sunlight.position.set(100, -100, 200);
 
-        showStatus("Loading your 3D bus model...");
+      this.scene.add(sunlight);
 
-        loader.load(
-          BUS_MODEL_URL.href,
+      const secondLight = new THREE.DirectionalLight(
+        0xffffff,
+        1.0
+      );
 
-          (gltf) => {
-            try {
-              const model = gltf.scene;
+      secondLight.position.set(-100, 100, 100);
 
-              const bounds = new THREE.Box3().setFromObject(model);
-              const size = bounds.getSize(new THREE.Vector3());
-              const center = bounds.getCenter(new THREE.Vector3());
+      this.scene.add(secondLight);
 
-              const largestDimension = Math.max(
-                size.x,
-                size.y,
-                size.z
-              );
+      /* Three.js uses MapLibre's WebGL context */
 
-              if (!Number.isFinite(largestDimension) ||
-                  largestDimension <= 0) {
-                throw new Error("The bus model has invalid dimensions.");
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: mapInstance.getCanvas(),
+        context: gl,
+        antialias: true
+      });
+
+      this.renderer.autoClear = false;
+
+      /* Load GLB */
+
+      const loader = new GLTFLoader();
+
+      setBusStatus("Loading your 3D bus model...");
+
+      loader.load(
+        BUS_MODEL_URL,
+
+        (gltf) => {
+
+          const model = gltf.scene;
+
+          /* Calculate original model dimensions */
+
+          const box = new THREE.Box3().setFromObject(model);
+
+          const size = new THREE.Vector3();
+
+          const center = new THREE.Vector3();
+
+          box.getSize(size);
+          box.getCenter(center);
+
+          const largestDimension = Math.max(
+            size.x,
+            size.y,
+            size.z
+          );
+
+          if (!Number.isFinite(largestDimension) ||
+              largestDimension <= 0) {
+            setBusStatus("The 3D model has invalid dimensions.");
+            return;
+          }
+
+          /*
+            Normalize the model to approximately
+            10 metres in its longest dimension.
+          */
+
+          const targetLength = 10;
+
+          const normalizationScale =
+            targetLength / largestDimension;
+
+          model.scale.setScalar(normalizationScale);
+
+          /*
+            Move the model's centre to its origin
+            and place its bottom on the ground.
+          */
+
+          model.position.set(
+            -center.x * normalizationScale,
+            -center.y * normalizationScale,
+            -box.min.z * normalizationScale
+          );
+
+          model.traverse((object) => {
+
+            if (object.isMesh) {
+              object.castShadow = true;
+              object.receiveShadow = true;
+
+              if (object.material) {
+                object.material.needsUpdate = true;
               }
-
-              // Normalize the model to approximately bus size.
-              const scaleFactor = BUS_LENGTH_METERS / largestDimension;
-
-              model.scale.setScalar(scaleFactor);
-
-              // Center the model and place its bottom at ground level.
-              model.position.set(
-                -center.x * scaleFactor,
-                -bounds.min.y * scaleFactor,
-                -center.z * scaleFactor
-              );
-
-              model.traverse((object) => {
-                if (object.isMesh) {
-                  object.castShadow = true;
-                  object.receiveShadow = true;
-
-                  if (object.material) {
-                    object.material.side = THREE.DoubleSide;
-                  }
-                }
-              });
-
-              this.busModel = model;
-              this.scene.add(model);
-
-              showStatus("3D bus model loaded successfully.");
-
-              console.log("VRS: 3D bus model loaded.", {
-                modelURL: BUS_MODEL_URL.href,
-                dimensions: size
-              });
-
-              mapInstance.triggerRepaint();
-
-            } catch (error) {
-              console.error("VRS model setup error:", error);
-              showStatus("3D bus model could not be prepared. Check the console.");
             }
-          },
 
-          undefined,
+          });
 
-          (error) => {
-            console.error("VRS GLB loading error:", error);
+          this.busModel = model;
 
-            showStatus(
-              "Could not load city-bus.glb. Check the model URL and browser console."
+          this.scene.add(model);
+
+          this.modelLoaded = true;
+
+          setBusStatus("3D bus loaded successfully.");
+
+          console.log("VRS 3D bus loaded:", gltf);
+
+          this.map.triggerRepaint();
+        },
+
+        (progress) => {
+
+          if (progress.total > 0) {
+            const percentage = Math.round(
+              (progress.loaded / progress.total) * 100
+            );
+
+            setBusStatus(
+              `Loading 3D bus model: ${percentage}%`
             );
           }
-        );
 
-      } catch (error) {
-        console.error("VRS 3D layer setup error:", error);
-        showStatus("Could not initialize the 3D bus renderer.");
-      }
+        },
+
+        (error) => {
+
+          console.error(
+            "VRS GLB loading error:",
+            error
+          );
+
+          setBusStatus(
+            "3D bus could not load. Check the GLB file URL and browser console."
+          );
+
+        }
+      );
+
     },
 
     render(gl, args) {
-      if (!this.renderer || !this.busModel) return;
 
-      const mercator = maplibregl.MercatorCoordinate.fromLngLat(
-        [BUS_LOCATION.longitude, BUS_LOCATION.latitude],
-        0
-      );
+      if (!this.renderer || !this.camera) {
+        return;
+      }
 
-      const meterScale = mercator.meterInMercatorCoordinateUnits();
+      /*
+        Convert the geographical position into
+        MapLibre's Mercator coordinate system.
+      */
 
-      const mapMatrix = new THREE.Matrix4().fromArray(
-        args.defaultProjectionData.mainMatrix
-      );
+      const rotationX = new THREE.Matrix4()
+        .makeRotationAxis(
+          new THREE.Vector3(1, 0, 0),
+          Math.PI / 2
+        );
 
-      const modelTransform = new THREE.Matrix4()
+      const rotationY = new THREE.Matrix4()
+        .makeRotationAxis(
+          new THREE.Vector3(0, 1, 0),
+          0
+        );
+
+      const rotationZ = new THREE.Matrix4()
+        .makeRotationAxis(
+          new THREE.Vector3(0, 0, 1),
+          0
+        );
+
+      const mapMatrix = new THREE.Matrix4()
+        .fromArray(
+          args.defaultProjectionData.mainMatrix
+        );
+
+      const modelMatrix = new THREE.Matrix4()
         .makeTranslation(
-          mercator.x,
-          mercator.y,
-          mercator.z
+          modelTransform.x,
+          modelTransform.y,
+          modelTransform.z
         )
         .scale(
           new THREE.Vector3(
-            meterScale,
-            meterScale,
-            meterScale
+            modelTransform.meterInMercatorCoordinateUnits(),
+            -modelTransform.meterInMercatorCoordinateUnits(),
+            modelTransform.meterInMercatorCoordinateUnits()
           )
         )
-        .multiply(
-          new THREE.Matrix4().makeRotationX(Math.PI / 2)
-        );
+        .multiply(rotationX)
+        .multiply(rotationY)
+        .multiply(rotationZ);
 
-      this.camera.projectionMatrix
-        .copy(mapMatrix)
-        .multiply(modelTransform);
-
-      this.camera.projectionMatrixInverse
-        .copy(this.camera.projectionMatrix)
-        .invert();
+      this.camera.projectionMatrix = mapMatrix.multiply(
+        modelMatrix
+      );
 
       this.renderer.resetState();
-      this.renderer.render(this.scene, this.camera);
 
-      map.triggerRepaint();
+      this.renderer.render(
+        this.scene,
+        this.camera
+      );
     },
 
     onRemove() {
+
       if (this.busModel) {
         this.scene.remove(this.busModel);
       }
@@ -223,12 +287,28 @@ export function addThreeDBusLayer(map) {
       if (this.renderer) {
         this.renderer.dispose();
       }
+
     }
   };
 
-  map.on("style.load", () => {
-    if (!map.getLayer("vrs-3d-bus")) {
-      map.addLayer(modelLayer);
-    }
-  });
+  if (map.getLayer("vrs-3d-bus")) {
+    map.removeLayer("vrs-3d-bus");
+  }
+
+  map.addLayer(customLayer);
+
+  return customLayer;
+}
+
+/* Update the map status */
+
+function setBusStatus(message) {
+
+  const status = document.getElementById("mapStatus");
+
+  if (status) {
+    status.textContent = message;
+  }
+
+  console.log("VRS bus:", message);
 }
