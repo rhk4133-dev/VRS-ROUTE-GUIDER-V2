@@ -4,156 +4,139 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
 
   <title>VRS ROUTE GUIDER | Bengaluru</title>
 
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
-  >
-
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
-    }
-  }
-  </script>
-
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      font-family: Arial, sans-serif;
-      background: #071426;
-      color: white;
-    }
-
-    #map {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-
-    .topbar {
-      position: absolute;
-      z-index: 10;
-      top: 15px;
-      left: 15px;
-      right: 15px;
-      min-height: 62px;
-      padding: 12px 20px;
-      background: #0b1c33;
-      border: 1px solid #294663;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .brand {
-      font-size: 21px;
-      font-weight: bold;
-      color: #65baff;
-      letter-spacing: 1px;
-    }
-
-    .city {
-      color: #c5d6e9;
-      font-size: 13px;
-    }
-
-    .back {
-      text-decoration: none;
-      color: white;
-      background: #173657;
-      padding: 10px 15px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-
-    .status {
-      position: absolute;
-      z-index: 10;
-      bottom: 20px;
-      left: 15px;
-      max-width: calc(100% - 30px);
-      background: #0b1c33;
-      border: 1px solid #294663;
-      border-radius: 10px;
-      padding: 12px 16px;
-      color: #a9d5ff;
-      font-size: 13px;
-    }
-
-    @media (max-width: 600px) {
-      .brand {
-        font-size: 16px;
-      }
-
-      .city {
-        display: none;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 
-<body>
-
-  <div id="map"></div>
+<body class="home-page">
 
   <header class="topbar">
-    <div class="brand">VRS ROUTE GUIDER</div>
-    <div class="city">BENGALURU · BMTC</div>
-    <a href="index.html" class="back">← Home</a>
+    <a class="brand" href="index.html">
+      <span class="brand-mark">V</span>
+      <span class="brand-name">VRS <strong>ROUTE GUIDER</strong></span>
+    </a>
+
+    <span class="city-label">
+      <span class="live-dot"></span>
+      BENGALURU
+    </span>
   </header>
 
-  <div class="status" id="mapStatus">
-    Loading Bengaluru map...
-  </div>
+  <main class="home-main">
 
-  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+    <section class="welcome">
+      <p class="eyebrow">BENGALURU BUS NETWORK</p>
 
-  <script type="module">
-    const status = document.getElementById("mapStatus");
+      <h1>
+        Your journey,<br>
+        <span>guided smarter.</span>
+      </h1>
 
-    const map = new maplibregl.Map({
-      container: "map",
-      style: "https://tiles.openfreemap.org/styles/dark",
-      center: [77.5946, 12.9716],
-      zoom: 15,
-      pitch: 60,
-      bearing: 0,
-      antialias: true
-    });
+      <p class="welcome-description">
+        Find BMTC buses, explore routes and follow your journey across Bengaluru.
+      </p>
+    </section>
 
-    map.addControl(
-      new maplibregl.NavigationControl(),
-      "bottom-right"
-    );
+    <section class="journey-search">
 
-    map.on("load", async () => {
-      status.textContent = "Map loaded. Loading 3D bus...";
+      <div class="search-heading">
+        <div>
+          <h2>Plan your journey</h2>
+          <p>Enter your starting point and destination.</p>
+        </div>
+        <span class="bmtc-tag">BMTC</span>
+      </div>
 
-      try {
-        const module = await import("./js/three-bus.js");
-        module.add3DBus(map);
-      } catch (error) {
-        console.error("Module initialization failed:", error);
-        status.textContent = "3D module failed. Check Console.";
-      }
-    });
-  </script>
+      <div class="location-fields">
+
+        <div class="location-field">
+          <span class="location-symbol start-symbol"></span>
+
+          <div class="field-content">
+            <label for="startInput">FROM</label>
+            <input
+              id="startInput"
+              type="text"
+              placeholder="Enter starting point"
+              autocomplete="off"
+            >
+            <div id="startSuggestions" class="suggestions"></div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="swapButton"
+          class="swap-button"
+          aria-label="Swap locations"
+          title="Swap locations"
+        >↕</button>
+
+        <div class="location-field">
+          <span class="location-symbol end-symbol"></span>
+
+          <div class="field-content">
+            <label for="endInput">TO</label>
+            <input
+              id="endInput"
+              type="text"
+              placeholder="Enter destination"
+              autocomplete="off"
+            >
+            <div id="endSuggestions" class="suggestions"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <button type="button" id="findButton" class="find-button">
+        Find BMTC buses
+        <span>→</span>
+      </button>
+
+      <p id="dataStatus" class="data-status">
+        Enter both locations to plan your journey.
+      </p>
+
+    </section>
+
+    <section class="home-features">
+      <div class="feature">
+        <span class="feature-icon">⌖</span>
+        <div>
+          <strong>Explore routes</strong>
+          <p>Discover BMTC journey options.</p>
+        </div>
+      </div>
+
+      <div class="feature">
+        <span class="feature-icon">◉</span>
+        <div>
+          <strong>Track buses</strong>
+          <p>See available live vehicle data.</p>
+        </div>
+      </div>
+
+      <div class="feature">
+        <span class="feature-icon">3D</span>
+        <div>
+          <strong>3D bus map</strong>
+          <p>Explore buses on the Bengaluru map.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="home-footer">
+    <span>VRS ROUTE GUIDER</span>
+    <span>Made for Bengaluru</span>
+  </footer>
+
+  <script src="js/search.js"></script>
 
 </body>
 </html>
