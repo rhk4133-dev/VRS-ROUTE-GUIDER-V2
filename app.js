@@ -7,14 +7,17 @@ const searchBtn = document.getElementById("searchBtn");
 const statusBox = document.getElementById("status");
 const resultsBox = document.getElementById("results");
 
-const GPS_URL =
-    "https://maps.reclaim.city/bengaluru/rt/vehicle_positions.json";
+const LIVE_BASE = "https://maps.reclaim.city/bengaluru/rt";
 
-const TRIPS_URL =
-    "https://maps.reclaim.city/bengaluru/rt/trip_updates.json";
+const GPS_URL = LIVE_BASE + "/vehicle_positions.json";
+const TRIPS_URL = LIVE_BASE + "/trip_updates.json";
+const STATUS_URL = LIVE_BASE + "/status.json";
 
-let stopsByName = new Map();
+const MAX_GPS_AGE = 5 * 60;
+const REFRESH_INTERVAL = 15000;
+
 let stopById = new Map();
+let stopsByName = new Map();
 let routesById = new Map();
 
 let selectedFrom = null;
@@ -26,12 +29,9 @@ let map;
 let busMarkers = new Map();
 let stopMarkers = [];
 
-const MAX_GPS_AGE = 5 * 60;
-const REFRESH_INTERVAL = 15000;
+initializeMap();
 
-// -----------------------------
-// MAP
-// -----------------------------
+// ---------------- MAP ----------------
 
 function initializeMap() {
     map = L.map("map").setView([12.9716, 77.5946], 12);
@@ -45,46 +45,38 @@ function initializeMap() {
     ).addTo(map);
 }
 
-// -----------------------------
-// LOAD BMTC DATA
-// -----------------------------
+// ---------------- DATA ----------------
 
 async function loadBMTCData() {
     try {
-        statusBox.textContent = "Loading BMTC bus database...";
+        statusBox.textContent = "Loading BMTC database...";
 
         let data;
 
-        try {
-            const response = await fetch("bmtc-data.json.gz");
+        const response = await fetch("bmtc-data.json.gz");
 
-            if (!response.ok) {
-                throw new Error("Gzip dataset unavailable");
-            }
-
-            if (!("DecompressionStream" in window)) {
-                throw new Error("Gzip is not supported");
-            }
-
-            const compressed = await response.arrayBuffer();
-
-            const stream = new Blob([compressed])
-                .stream()
-                .pipeThrough(new DecompressionStream("gzip"));
-
-            data = await new Response(stream).json();
-
-        } catch (error) {
-            const response = await fetch("bmtc-data.json");
-
-            if (!response.ok) {
-                throw new Error("BMTC database could not be loaded");
-            }
-
-            data = await response.json();
+        if (!response.ok) {
+            throw new Error("BMTC gzip file not found");
         }
 
-        processBMTCData(data);
+        if (!("DecompressionStream" in window)) {
+            throw new Error("Browser does not support gzip loading");
+        }
+
+        const compressed = await response.arrayBuffer();
+
+        const stream = new Blob([compressed])
+            .stream()
+            .pipeThrough(new DecompressionStream("gzip"));
+
+        data = await new Response(stream).json();
+
+        if (!Array.isArray(data.stops) ||
+            !Array.isArray(data.routes)) {
+            throw new Error("Invalid BMTC data format");
+        }
+
+        processData(data);
 
         dataReady = true;
 
@@ -92,30 +84,25 @@ async function loadBMTCData() {
             `${stopById.size.toLocaleString()} BMTC stops loaded.`;
 
     } catch (error) {
-        console.error(error);
+        console.error("BMTC loading error:", error);
         statusBox.textContent =
-            "BMTC database loading failed. Check your dataset file.";
+            "BMTC database error: " + error.message;
     }
 }
 
-function processBMTCData(data) {
-    if (!Array.isArray(data.stops) ||
-        !Array.isArray(data.routes)) {
-        throw new Error("Invalid BMTC database");
-    }
-
-    stopsByName.clear();
+function processData(data) {
     stopById.clear();
+    stopsByName.clear();
     routesById.clear();
 
     for (const stop of data.stops) {
-        const [id, name, latitude, longitude] = stop;
+        const [id, name, lat, lon] = stop;
 
         const item = {
             id: String(id),
             name: String(name),
-            latitude: Number(latitude),
-            longitude: Number(longitude)
+            lat: Number(lat),
+            lon: Number(lon)
         };
 
         stopById.set(item.id, item);
@@ -133,33 +120,28 @@ function processBMTCData(data) {
     }
 
     for (const route of data.routes) {
-        const [routeId, number, name, description, variants] = route;
+        const [id, number, name] = route;
 
-        const routeObject = {
-            id: String(routeId),
+        routesById.set(String(id), {
+            id: String(id),
             number: String(number),
-            name: String(name),
-            variants: variants || []
-        };
-
-        routesById.set(routeObject.id, routeObject);
+            name: String(name)
+        });
     }
 }
 
-function normalizeName(name) {
-    return String(name)
+function normalizeName(value) {
+    return String(value)
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
 }
 
-// -----------------------------
-// STOP SUGGESTIONS
-// -----------------------------
+// ---------------- AUTOCOMPLETE ----------------
 
 function showSuggestions(input, box, type) {
-    const query = normalizeName(input.value);
-
     box.innerHTML = "";
+
+    const query = normalizeName(input.value);
 
     if (query.length < 2) return;
 
@@ -185,9 +167,7 @@ function showSuggestions(input, box, type) {
 
         box.appendChild(item);
 
-        count++;
-
-        if (count >= 10) break;
+        if (++count >= 10) break;
     }
 }
 
@@ -213,9 +193,7 @@ document.addEventListener("click", event => {
     }
 });
 
-// -----------------------------
-// STOP MARKERS
-// -----------------------------
+// ---------------- JOURNEY MARKERS ----------------
 
 function clearStopMarkers() {
     stopMarkers.forEach(marker => map.removeLayer(marker));
@@ -225,34 +203,41 @@ function clearStopMarkers() {
 function showJourneyStops() {
     clearStopMarkers();
 
-    const start = stopById.get(selectedFrom.ids[0]);
-    const end = stopById.get(selectedTo.ids[0]);
+    const bounds = [];
 
-    if (!start || !end) return;
+    function addStops(group, label, color) {
+        for (const id of group.ids) {
+            const stop = stopById.get(id);
 
-    const startMarker = L.marker([
-        start.latitude,
-        start.longitude
-    ]).addTo(map).bindPopup("Starting stop: " + start.name);
+            if (!stop || !Number.isFinite(stop.lat) ||
+                !Number.isFinite(stop.lon)) continue;
 
-    const endMarker = L.marker([
-        end.latitude,
-        end.longitude
-    ]).addTo(map).bindPopup("Destination: " + end.name);
+            const marker = L.circleMarker(
+                [stop.lat, stop.lon],
+                {
+                    radius: 8,
+                    color,
+                    fillColor: color,
+                    fillOpacity: 1
+                }
+            ).addTo(map);
 
-    stopMarkers.push(startMarker, endMarker);
+            marker.bindPopup(label + ": " + stop.name);
 
-    const bounds = L.latLngBounds([
-        [start.latitude, start.longitude],
-        [end.latitude, end.longitude]
-    ]);
+            stopMarkers.push(marker);
+            bounds.push([stop.lat, stop.lon]);
+        }
+    }
 
-    map.fitBounds(bounds, { padding: [40, 40] });
+    addStops(selectedFrom, "FROM", "#16a34a");
+    addStops(selectedTo, "TO", "#ea580c");
+
+    if (bounds.length) {
+        map.fitBounds(bounds, { padding: [40, 40] });
+    }
 }
 
-// -----------------------------
-// LIVE FEED
-// -----------------------------
+// ---------------- LIVE DATA ----------------
 
 async function fetchJSON(url) {
     const response = await fetch(url, {
@@ -260,64 +245,59 @@ async function fetchJSON(url) {
     });
 
     if (!response.ok) {
-        throw new Error("Live feed unavailable: " + response.status);
+        throw new Error("Feed HTTP error " + response.status);
     }
 
     return response.json();
 }
 
-function getTripUpdates(data) {
-    const updates = new Map();
+function readTripUpdates(data) {
+    const result = new Map();
 
     for (const entity of data.entity || []) {
-        const tripUpdate = entity.tripUpdate;
-        const tripId = tripUpdate?.trip?.tripId;
+        const update = entity.tripUpdate;
 
-        if (!tripId) continue;
+        if (!update || !update.trip) continue;
 
-        updates.set(String(tripId), tripUpdate);
+        const tripId = String(update.trip.tripId || "");
+
+        if (tripId) result.set(tripId, update);
     }
 
-    return updates;
+    return result;
 }
 
-function getVehicleTrips(data) {
-    const vehicles = [];
-
-    for (const entity of data.entity || []) {
-        const vehicle = entity.vehicle;
-
-        if (!vehicle?.position || !vehicle?.trip?.tripId) {
-            continue;
-        }
-
-        vehicles.push(vehicle);
-    }
-
-    return vehicles;
+function readVehicles(data) {
+    return (data.entity || [])
+        .map(entity => entity.vehicle)
+        .filter(vehicle =>
+            vehicle &&
+            vehicle.position &&
+            vehicle.trip &&
+            vehicle.trip.tripId
+        );
 }
 
-// Check whether a bus has both selected stops ahead,
-// in the correct order.
-function servesJourney(tripUpdate) {
-    const updates = tripUpdate.stopTimeUpdate || [];
+// Check selected stops in journey order
+function busServesJourney(update) {
+    const updates = update.stopTimeUpdate || [];
 
     const startIds = new Set(selectedFrom.ids);
     const endIds = new Set(selectedTo.ids);
 
     let startFound = false;
 
-    for (const stopUpdate of updates) {
-        const stopId = String(stopUpdate.stopId || "");
+    for (const item of updates) {
+        const id = String(item.stopId || "");
 
-        if (!stopId) continue;
+        if (!id) continue;
 
-        if (!startFound && startIds.has(stopId)) {
+        if (!startFound && startIds.has(id)) {
             startFound = true;
             continue;
         }
 
-        if (startFound && endIds.has(stopId)) {
+        if (startFound && endIds.has(id)) {
             return true;
         }
     }
@@ -325,11 +305,9 @@ function servesJourney(tripUpdate) {
     return false;
 }
 
-// -----------------------------
-// DISPLAY LIVE BUSES
-// -----------------------------
+// ---------------- BUS MARKERS ----------------
 
-function createBusIcon() {
+function busIcon() {
     return L.divIcon({
         className: "",
         html: '<div class="bus-marker">🚌</div>',
@@ -338,32 +316,35 @@ function createBusIcon() {
     });
 }
 
-function updateBusMarker(vehicle, route, tripUpdate) {
+function showBus(vehicle, route) {
     const position = vehicle.position;
 
     const lat = Number(position.latitude);
     const lon = Number(position.longitude);
 
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-        return;
+        return null;
     }
 
     const vehicleId =
-        vehicle.vehicle?.id ||
+        String(vehicle.vehicle?.id ||
         vehicle.vehicle?.label ||
-        vehicle.trip.tripId;
+        vehicle.trip.tripId);
 
-    const markerText = [
-        "BMTC " + route.number,
-        "Bus: " + vehicleId,
-        "GPS position received"
-    ].join("<br>");
+    const busNumber = route
+        ? route.number
+        : "Route ID " + (vehicle.trip.routeId || "unknown");
+
+    const popup =
+        "<b>BMTC " + busNumber + "</b><br>" +
+        "Vehicle: " + vehicleId + "<br>" +
+        "Live GPS position";
 
     let marker = busMarkers.get(vehicleId);
 
     if (!marker) {
         marker = L.marker([lat, lon], {
-            icon: createBusIcon()
+            icon: busIcon()
         }).addTo(map);
 
         busMarkers.set(vehicleId, marker);
@@ -371,62 +352,74 @@ function updateBusMarker(vehicle, route, tripUpdate) {
         marker.setLatLng([lat, lon]);
     }
 
-    marker.bindPopup(markerText);
+    marker.bindPopup(popup);
+
+    return vehicleId;
 }
 
+// ---------------- DIAGNOSTICS ----------------
+
 async function refreshLiveBuses() {
-    if (!searchActive || !selectedFrom || !selectedTo) {
-        return;
-    }
+    if (!searchActive) return;
 
     try {
-        statusBox.textContent = "Checking live BMTC buses...";
+        const [gpsData, tripData, feedStatus] =
+            await Promise.all([
+                fetchJSON(GPS_URL),
+                fetchJSON(TRIPS_URL),
+                fetchJSON(STATUS_URL)
+            ]);
 
-        const [vehicleData, tripData] = await Promise.all([
-            fetchJSON(GPS_URL),
-            fetchJSON(TRIPS_URL)
-        ]);
+        const vehicles = readVehicles(gpsData);
+        const tripUpdates = readTripUpdates(tripData);
 
-        const tripUpdates = getTripUpdates(tripData);
-        const vehicles = getVehicleTrips(vehicleData);
-
-        const found = new Set();
         const now = Date.now() / 1000;
 
+        let freshCount = 0;
+        let matchedTrips = 0;
+        let matchedStops = 0;
+        let matchedRoutes = 0;
+
+        const found = new Set();
+
         for (const vehicle of vehicles) {
-            const tripId = String(vehicle.trip.tripId);
-
-            const tripUpdate = tripUpdates.get(tripId);
-
-            if (!tripUpdate || !servesJourney(tripUpdate)) {
-                continue;
-            }
-
-            const routeId = String(vehicle.trip.routeId || "");
-            const route = routesById.get(routeId);
-
-            if (!route) {
-                continue;
-            }
-
             const gpsTime = Number(vehicle.timestamp || 0);
 
-            if (!gpsTime || now - gpsTime > MAX_GPS_AGE ||
+            if (!gpsTime ||
+                now - gpsTime > MAX_GPS_AGE ||
                 gpsTime > now + 60) {
                 continue;
             }
 
-            const vehicleId =
-                vehicle.vehicle?.id ||
-                vehicle.vehicle?.label ||
-                tripId;
+            freshCount++;
 
-            found.add(vehicleId);
+            const tripId = String(vehicle.trip.tripId);
+            const update = tripUpdates.get(tripId);
 
-            updateBusMarker(vehicle, route, tripUpdate);
+            if (!update) continue;
+
+            matchedTrips++;
+
+            if (!busServesJourney(update)) continue;
+
+            matchedStops++;
+
+            const routeId = String(
+                vehicle.trip.routeId ||
+                update.trip?.routeId ||
+                ""
+            );
+
+            const route = routesById.get(routeId);
+
+            if (route) matchedRoutes++;
+
+            const vehicleId = showBus(vehicle, route);
+
+            if (vehicleId) found.add(vehicleId);
         }
 
-        // Remove buses no longer matching the journey
+        // Remove old or unrelated markers
         for (const [id, marker] of busMarkers) {
             if (!found.has(id)) {
                 map.removeLayer(marker);
@@ -436,48 +429,71 @@ async function refreshLiveBuses() {
 
         resultsBox.innerHTML = "";
 
-        if (found.size === 0) {
+        if (found.size > 0) {
             statusBox.textContent =
-                "No verified live bus currently has both selected stops ahead. Try again later.";
+                `${found.size} matching live buses found.`;
+
+            const note = document.createElement("p");
+            note.textContent =
+                "Showing buses with fresh GPS and matching journey stops.";
+
+            resultsBox.appendChild(note);
+
             return;
         }
 
+        const age = Number(feedStatus.newest_fix_age_s);
+
         statusBox.textContent =
-            `${found.size} matching live bus(es) found.`;
+            "No matching live buses found. " +
+            `GPS vehicles: ${freshCount}; ` +
+            `matched trips: ${matchedTrips}; ` +
+            `matching journeys: ${matchedStops}; ` +
+            `local route IDs matched: ${matchedRoutes}.`;
 
-        const message = document.createElement("p");
-        message.textContent =
-            "Only buses with matching live trip updates and fresh GPS positions are shown.";
+        if (Number.isFinite(age)) {
+            const info = document.createElement("p");
+            info.textContent =
+                `Newest feed GPS age: ${Math.round(age)} seconds.`;
+            resultsBox.appendChild(info);
+        }
 
-        resultsBox.appendChild(message);
+        console.log("BMTC live-feed diagnostics:", {
+            feedStatus,
+            totalVehicles: vehicles.length,
+            freshVehicles: freshCount,
+            tripUpdates: tripUpdates.size,
+            matchedTrips,
+            matchingJourneys: matchedStops,
+            localRouteMatches: matchedRoutes
+        });
 
     } catch (error) {
-        console.error(error);
+        console.error("Live feed error:", error);
 
         statusBox.textContent =
-            "Live BMTC feed could not be reached. Please retry.";
+            "Live feed error: " + error.message;
     }
 }
 
-// -----------------------------
-// SEARCH
-// -----------------------------
+// ---------------- SEARCH ----------------
 
 async function searchBuses() {
     if (!dataReady) {
-        statusBox.textContent = "Please wait for BMTC data to load.";
+        statusBox.textContent =
+            "Please wait for BMTC database to load.";
         return;
     }
 
     if (!selectedFrom || !selectedTo) {
         statusBox.textContent =
-            "Select both stops from the suggestions.";
+            "Choose both stops from the suggestions.";
         return;
     }
 
     if (selectedFrom.name === selectedTo.name) {
         statusBox.textContent =
-            "Starting stop and destination cannot be the same.";
+            "Choose two different bus stops.";
         return;
     }
 
@@ -493,16 +509,17 @@ async function searchBuses() {
 
     showJourneyStops();
 
+    statusBox.textContent = "Checking live BMTC buses...";
+
     await refreshLiveBuses();
 }
 
 searchBtn.addEventListener("click", searchBuses);
 
-// -----------------------------
-// START APP
-// -----------------------------
+// ---------------- START ----------------
 
-initializeMap();
 loadBMTCData();
 
-setInterval(refreshLiveBuses, REFRESH_INTERVAL);
+setInterval(() => {
+    if (searchActive) refreshLiveBuses();
+}, REFRESH_INTERVAL);
