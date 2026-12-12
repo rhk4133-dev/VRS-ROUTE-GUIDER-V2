@@ -2,90 +2,67 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>VRS Route Guider</title>
-
-    <link rel="stylesheet" href="style.css">
-
-    <!-- Leaflet Map -->
-    <link
-        rel="stylesheet"
-        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    >
-
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VRS Route Guider</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-    <header class="header">
-        <div class="logo">VRS</div>
+  <header class="header">
+    <h2>VRS ROUTE GUIDER</h2>
+    <p>Find your BMTC bus</p>
+  </header>
 
-        <div class="header-text">
-            <h1>ROUTE GUIDER</h1>
-            <p>Bengaluru BMTC Live Bus Finder</p>
-        </div>
-    </header>
+  <main class="container">
 
-    <main class="container">
+    <section class="search-card">
+      <h3>Where do you want to go?</h3>
 
-        <section class="search-section">
+      <div class="input-group">
+        <label for="fromInput">FROM</label>
+        <input id="fromInput" type="text"
+          placeholder="Enter starting bus stop"
+          autocomplete="off">
+        <div id="fromSuggestions" class="suggestions"></div>
+      </div>
 
-            <h2>Where are you going?</h2>
-            <p class="subtitle">Find BMTC buses near your journey</p>
+      <div class="input-group">
+        <label for="toInput">TO</label>
+        <input id="toInput" type="text"
+          placeholder="Enter destination bus stop"
+          autocomplete="off">
+        <div id="toSuggestions" class="suggestions"></div>
+      </div>
 
-            <div class="input-group">
-                <label>FROM</label>
-                <input
-                    type="text"
-                    id="fromStop"
-                    placeholder="Enter starting bus stop"
-                    autocomplete="off"
-                >
-                <div id="fromSuggestions" class="suggestions"></div>
-            </div>
+      <button id="searchBtn" type="button">
+        Search Buses
+      </button>
+    </section>
 
-            <div class="input-group">
-                <label>TO</label>
-                <input
-                    type="text"
-                    id="toStop"
-                    placeholder="Enter destination bus stop"
-                    autocomplete="off"
-                >
-                <div id="toSuggestions" class="suggestions"></div>
-            </div>
+    <p id="status" class="status">
+      Enter your bus stops to find buses.
+    </p>
 
-            <button id="searchBtn" type="button">
-                Find Live Buses
-            </button>
+    <section id="mapSection" hidden>
+      <div class="map-heading">
+        <h3>Live BMTC Map</h3>
+        <p id="journeyText"></p>
+      </div>
 
-        </section>
+      <iframe
+        id="reclaimMap"
+        title="Live Bengaluru BMTC Map"
+        src="about:blank"
+        loading="lazy"
+        allowfullscreen>
+      </iframe>
+    </section>
 
-        <section class="results-section">
+    <section id="results"></section>
 
-            <h2>Live BMTC Map</h2>
+  </main>
 
-            <div id="status">
-                Loading BMTC data...
-            </div>
-
-            <div id="map"></div>
-
-            <div id="results"></div>
-
-        </section>
-
-    </main>
-
-    <footer>
-        <p>VRS ROUTE GUIDER</p>
-        <small>Passenger Bus Tracking</small>
-    </footer>
-
-    <script src="app.js"></script>
-
+  <script src="app.js"></script>
 </body>
 </html>
