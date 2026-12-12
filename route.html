@@ -3,119 +3,199 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08172d">
-  <title>VRS ROUTE GUIDER - Live BMTC</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <link rel="stylesheet"
-    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="css/style.css">
+  <title>VRS ROUTE GUIDER | Bengaluru</title>
+
+  <link
+    href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css"
+    rel="stylesheet"
+  >
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #071426;
+      color: white;
+      overflow: hidden;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .topbar {
+      position: absolute;
+      z-index: 10;
+      top: 15px;
+      left: 15px;
+      right: 15px;
+      height: 60px;
+      background: #0b1c33;
+      border: 1px solid #203b5b;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+
+    .brand {
+      font-size: 21px;
+      font-weight: bold;
+      color: #54b8ff;
+      letter-spacing: 1px;
+    }
+
+    .city {
+      font-size: 13px;
+      color: #c5d6e9;
+    }
+
+    .back {
+      text-decoration: none;
+      color: white;
+      background: #173657;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .status {
+      position: absolute;
+      z-index: 10;
+      bottom: 20px;
+      left: 15px;
+      background: #0b1c33;
+      border: 1px solid #203b5b;
+      padding: 12px 16px;
+      border-radius: 10px;
+      color: #9ec8ed;
+      font-size: 12px;
+    }
+
+    .bus-panel {
+      display: none;
+      position: absolute;
+      z-index: 20;
+      top: 90px;
+      left: 15px;
+      width: 320px;
+      max-width: calc(100vw - 30px);
+      background: #0b1c33;
+      border: 1px solid #284766;
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .bus-panel h2 {
+      color: #54b8ff;
+      font-size: 19px;
+      margin-bottom: 12px;
+    }
+
+    .bus-panel p {
+      color: #c5d6e9;
+      font-size: 14px;
+      margin: 10px 0;
+    }
+
+    .close-panel {
+      float: right;
+      cursor: pointer;
+      background: transparent;
+      color: white;
+      border: none;
+      font-size: 22px;
+    }
+
+    @media(max-width: 600px) {
+      .brand {
+        font-size: 16px;
+      }
+
+      .city {
+        display: none;
+      }
+
+      .bus-panel {
+        width: calc(100vw - 30px);
+      }
+    }
+  </style>
 </head>
 
-<body class="map-page">
+<body>
 
-  <header class="map-header">
-    <a href="index.html" class="brand">
-      <span class="brand-mark">VRS</span>
-      <span class="brand-name">ROUTE GUIDER</span>
-    </a>
-    <span class="map-city">BENGALURU</span>
+  <div id="map"></div>
+
+  <header class="topbar">
+    <div class="brand">VRS ROUTE GUIDER</div>
+    <div class="city">BENGALURU · BMTC</div>
+    <a class="back" href="index.html">← Home</a>
   </header>
 
-  <main class="map-layout">
+  <div class="status" id="mapStatus">
+    Loading Bengaluru map...
+  </div>
 
-    <div id="map"></div>
-
-    <div class="map-top-label">
-      <span class="live-dot"></span>
-      BMTC LIVE MAP
-    </div>
-
-    <div class="map-controls">
-      <button id="zoomIn" aria-label="Zoom in">+</button>
-      <button id="zoomOut" aria-label="Zoom out">−</button>
-      <button id="resetMap" aria-label="Reset map">⌖</button>
-    </div>
-
-    <div id="mapStatus" class="map-status">
-      Connecting to Bengaluru map...
-    </div>
-
-    <!-- Opens only after a bus is selected -->
-    <aside id="busPanel" class="bus-panel" aria-hidden="true">
-
-      <div class="bus-panel-header">
-        <div>
-          <span class="eyebrow">VRS TRANSIT</span>
-          <h2 id="selectedBusTitle">BMTC Bus</h2>
-          <p id="selectedBusDirection">Select a bus on the map</p>
-        </div>
-
-        <button id="closeBusPanel"
-          class="close-panel"
-          aria-label="Close bus details">×</button>
-      </div>
-
-      <div class="bus-panel-content">
-
-        <div class="selected-bus-status">
-          <span class="live-dot"></span>
-          <span id="selectedBusStatus">Waiting for bus details</span>
-        </div>
-
-        <div class="bus-info-grid">
-          <div class="bus-info-item">
-            <span>Vehicle</span>
-            <strong id="selectedVehicle">--</strong>
-          </div>
-          <div class="bus-info-item">
-            <span>GPS update</span>
-            <strong id="selectedGpsAge">--</strong>
-          </div>
-          <div class="bus-info-item">
-            <span>Service</span>
-            <strong id="selectedService">BMTC</strong>
-          </div>
-          <div class="bus-info-item">
-            <span>Direction</span>
-            <strong id="selectedDirectionShort">--</strong>
-          </div>
-        </div>
-
-        <div class="route-section">
-          <div class="section-heading">
-            <h3>Bus route</h3>
-            <span id="selectedRouteLabel">--</span>
-          </div>
-
-          <div id="busStops" class="bus-stops">
-            <p class="empty-stops">
-              Loading route stops...
-            </p>
-          </div>
-        </div>
-
-        <div id="routeMessage" class="route-message"></div>
-
-      </div>
-
-      <div class="bus-panel-footer">
-        Live GPS is subject to BMTC tracking availability.
-      </div>
-
-    </aside>
-
-    <div id="mapAttribution" class="map-attribution">
-      MapLibre · OpenFreeMap · OpenStreetMap
-    </div>
-
-  </main>
+  <section class="bus-panel" id="busPanel">
+    <button class="close-panel" id="closePanel">×</button>
+    <h2>BMTC Bus</h2>
+    <p>Bus information will appear here.</p>
+    <p>3D model test mode</p>
+  </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
-  <script src="js/map.js"></script>
-  <script src="js/buses.js"></script>
-  <script src="js/routes.js"></script>
+  <script>
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/dark",
+      center: [77.5946, 12.9716],
+      zoom: 13,
+      pitch: 55,
+      bearing: 0,
+      antialias: true
+    });
+
+    map.addControl(
+      new maplibregl.NavigationControl(),
+      "bottom-right"
+    );
+
+    map.on("load", async function () {
+      document.getElementById("mapStatus").textContent =
+        "Map loaded · Loading 3D BMTC bus...";
+
+      try {
+        const module = await import("./js/three-bus.js");
+
+        module.add3DBus(map);
+
+        document.getElementById("mapStatus").textContent =
+          "Bengaluru map ready · 3D bus loading";
+      } catch (error) {
+        console.error(error);
+
+        document.getElementById("mapStatus").textContent =
+          "3D bus module failed to load. Check GitHub files.";
+      }
+    });
+
+    document.getElementById("closePanel").addEventListener("click", () => {
+      document.getElementById("busPanel").style.display = "none";
+    });
+  </script>
 
 </body>
 </html>
