@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10283d">
+  <meta name="description" content="VRS Route Guider - plan your journey smarter.">
+  <title>VRS ROUTE GUIDER</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #10283d;
+      --blue: #1d63ed;
+      --green: #19b88b;
+      --red: #e34c52;
+      --ink: #172333;
+      --muted: #75808d;
+      --line: #d7dce2;
+      --surface: #fff;
+      --page: #f5f7fa;
+      --nav-height: 72px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--page);
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+    }
+
+    button, input { font: inherit; }
+
+    .app-shell {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      position: relative;
+      overflow: hidden;
+      background: var(--page);
+      box-shadow: 0 0 34px rgba(19, 37, 55, .10);
+    }
+
+    .hero {
+      height: 330px;
+      position: relative;
+      overflow: hidden;
+      padding: max(58px, env(safe-area-inset-top) + 32px) 24px 74px;
+      color: #fff;
+      background:
+        radial-gradient(ellipse at 88% 30%, rgba(48, 91, 119, .65), transparent 46%),
+        linear-gradient(120deg, #071c2d 0%, #102b40 58%, #183b53 100%);
+    }
+
+    /* Decorative street-map linework, kept subtle behind the text. */
+    .map-texture {
+      position: absolute;
+      inset: 0 0 0 34%;
+      opacity: .25;
+      pointer-events: none;
+      background:
+        linear-gradient(24deg, transparent 47%, rgba(161, 188, 204, .55) 48%, transparent 49%) 0 0 / 112px 88px,
+        linear-gradient(112deg, transparent 47%, rgba(161, 188, 204, .48) 48%, transparent 49%) 12px 8px / 136px 104px,
+        linear-gradient(165deg, transparent 48%, rgba(161, 188, 204, .42) 49%, transparent 50%) 0 18px / 150px 115px,
+        linear-gradient(72deg, transparent 48%, rgba(161, 188, 204, .35) 49%, transparent 50%) 18px 0 / 174px 132px;
+      mask-image: linear-gradient(to left, #000 55%, transparent);
+    }
+
+    .map-texture::after {
+      content: "";
+      position: absolute;
+      width: 220px;
+      height: 270px;
+      right: -82px;
+      top: -28px;
+      border: 2px solid rgba(166, 193, 207, .25);
+      border-radius: 48% 42% 55% 38%;
+      transform: rotate(31deg);
+      box-shadow: 0 0 0 18px rgba(166, 193, 207, .035), 0 0 0 42px rgba(166, 193, 207, .025);
+    }
+
+    .hero-content { position: relative; z-index: 1; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .brand-mark { width: 43px; height: 43px; flex: 0 0 auto; }
+
+    .brand-name {
+      margin: 0;
+      color: #fff;
+      font-size: clamp(21px, 5.9vw, 27px);
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: -.7px;
+      white-space: nowrap;
+    }
+
+    .hero-title {
+      margin: 0 0 8px;
+      font-size: clamp(19px, 5.2vw, 23px);
+      line-height: 1.25;
+      font-weight: 750;
+      letter-spacing: -.35px;
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      color: #bdcbd6;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .main-content {
+      position: relative;
+      z-index: 2;
+      margin-top: -36px;
+      padding: 0 18px calc(var(--nav-height) + 22px);
+    }
+
+    .search-card {
+      background: var(--surface);
+      border-radius: 21px;
+      padding: 24px 20px 22px;
+      box-shadow: 0 12px 28px rgba(20, 37, 53, .12);
+    }
+
+    .route-fields {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) 24px;
+      column-gap: 12px;
+      align-items: stretch;
+    }
+
+    .route-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 52px;
+      padding-bottom: 46px;
+    }
+
+    .rail-dot {
+      width: 21px;
+      height: 21px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+    }
+
+    .rail-dot.start { background: var(--green); }
+    .rail-dot.end { background: var(--red); }
+
+    .rail-line {
+      width: 0;
+      flex: 1 1 auto;
+      min-height: 30px;
+      margin: 9px 0;
+      border-left: 3px dotted #c9cfd6;
+    }
+
+    .fields-column { min-width: 0; }
+
+    .field + .field { margin-top: 22px; }
+
+    .field-label {
+      display: block;
+      margin: 0 0 9px;
+      font-size: 16px;
+      line-height: 1.2;
+      font-weight: 700;
+      color: #111c2b;
+    }
+
+    .input-wrap { position: relative; }
+
+    .field-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      width: 21px;
+      height: 23px;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    .location-input {
+      display: block;
+      width: 100%;
+      height: 55px;
+      padding: 0 13px 0 45px;
+      border: 1.5px solid #cbd1d7;
+      border-radius: 12px;
+      outline: none;
+      background: #fff;
+      color: #273444;
+      font-size: 15px;
+      min-width: 0;
+      transition: border-color .15s, box-shadow .15s;
+    }
+
+    .location-input::placeholder { color: #7a8490; opacity: 1; }
+
+    .location-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(29, 99, 237, .10);
+    }
+
+    .swap-button {
+      align-self: center;
+      justify-self: center;
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      width: 30px;
+      height: 48px;
+      margin-top: 34px;
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      color: #18364e;
+      background: transparent;
+      font-size: 27px;
+      line-height: 1;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .swap-button:focus-visible,
+    .recent-item:focus-visible,
+    .nav-link:focus-visible,
+    .submit-button:focus-visible {
+      outline: 3px solid rgba(29, 99, 237, .35);
+      outline-offset: 3px;
+    }
+
+    .submit-button {
+      width: 100%;
+      height: 56px;
+      margin-top: 25px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 0;
+      border-radius: 13px;
+      color: #fff;
+      background: var(--blue);
+      box-shadow: 0 6px 14px rgba(29, 99, 237, .20);
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .12s, background .12s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .submit-button:active { transform: scale(.985); background: #1556d6; }
+    .submit-button svg { width: 23px; height: 23px; }
+
+    .recent-section { padding: 27px 1px 12px; }
+
+    .recent-heading-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 2px 13px;
+    }
+
+    .recent-heading {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+      font-weight: 750;
+      color: #111c2b;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      max-height: 116px;
+      overflow: auto;
+      scrollbar-width: none;
+    }
+
+    .recent-list::-webkit-scrollbar { display: none; }
+
+    .recent-item {
+      max-width: 100%;
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border: 1px solid #d2d8de;
+      border-radius: 24px;
+      background: #fff;
+      color: #263445;
+      font-size: 13px;
+      line-height: 1.25;
+      text-align: left;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .recent-item svg {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      color: #2864b5;
+    }
+
+    .recent-empty {
+      margin: 0 2px;
+      color: #7b8794;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .bottom-nav {
+      position: absolute;
+      z-index: 5;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+      padding: 0 0 env(safe-area-inset-bottom);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(255, 255, 255, .98);
+      border-top: 1px solid #dce1e6;
+      box-shadow: 0 -4px 14px rgba(23, 39, 55, .035);
+    }
+
+    .nav-link {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #75808d;
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 1.1;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .nav-link svg { width: 27px; height: 27px; }
+
+    .nav-link.active { color: #2460d8; }
+
+    .nav-link.active::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 16%;
+      right: 16%;
+      height: 3px;
+      border-radius: 0 0 2px 2px;
+      background: var(--blue);
+    }
+
+    @media (min-width: 431px) {
+      body { align-items: center; padding: 18px 0; }
+      .app-shell {
+        min-height: min(850px, calc(100dvh - 36px));
+        height: min(850px, calc(100dvh - 36px));
+        border-radius: 28px;
+      }
+      .hero { border-radius: 28px 28px 0 0; }
+      .bottom-nav { border-radius: 0 0 28px 28px; }
+    }
+
+    @media (max-width: 360px) {
+      .hero { padding-left: 17px; padding-right: 17px; }
+      .brand { gap: 8px; }
+      .brand-mark { width: 39px; height: 39px; }
+      .brand-name { font-size: 20px; letter-spacing: -.55px; }
+      .main-content { padding-left: 12px; padding-right: 12px; }
+      .search-card { padding: 20px 13px 18px; }
+      .route-fields { grid-template-columns: 23px minmax(0, 1fr) 22px; column-gap: 8px; }
+      .location-input { height: 51px; font-size: 13px; padding-left: 40px; }
+      .field-label { font-size: 15px; }
+      .swap-button { font-size: 24px; }
+      .recent-item { font-size: 12px; padding: 7px 10px; }
+    }
+
+    @media (max-height: 740px) {
+      .hero { height: 285px; padding-top: max(45px, env(safe-area-inset-top) + 22px); }
+      .brand { margin-bottom: 14px; }
+      .main-content { margin-top: -34px; }
+      .search-card { padding-top: 19px; padding-bottom: 18px; }
+      .field + .field { margin-top: 16px; }
+      .location-input { height: 50px; }
+      .submit-button { margin-top: 19px; height: 51px; }
+      .recent-section { padding-top: 20px; }
+      .recent-list { max-height: 90px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="hero">
+      <div class="map-texture" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 50 50" fill="none" aria-hidden="true">
+            <path d="M5 23.2 44 5 26.2 45 21 29.1 5 23.2Z" fill="#176BFF"/>
+            <path d="M21 29.1 44 5 26.2 45 21 29.1Z" fill="#16C69A"/>
+          </svg>
+          <h1 class="brand-name">VRS ROUTE GUIDER</h1>
+        </div>
+        <h2 class="hero-title">Your Journey, Guided Smarter</h2>
+        <p class="hero-subtitle">Where are you heading today?</p>
+      </div>
+    </header>
+
+    <div class="main-content">
+      <section class="search-card" aria-label="Search for a bus route">
+        <form id="routeForm">
+          <div class="route-fields">
+            <div class="route-rail" aria-hidden="true">
+              <span class="rail-dot start"></span>
+              <span class="rail-line"></span>
+              <span class="rail-dot end"></span>
+            </div>
+
+            <div class="fields-column">
+              <div class="field">
+                <label class="field-label" for="fromInput">Start Location</label>
+                <div class="input-wrap">
+                  <svg class="field-icon" viewBox="0 0 24 24" fill="#19B88B" aria-hidden="true">
+                    <path d="M12 2.2a8 8 0 0 0-8 8c0 5.6 8 11.8 8 11.8s8-6.2 8-11.8a8 8 0 0 0-8-8Zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/>
+                  </svg>
+                  <input class="location-input" id="fromInput" name="from" type="text"
+                    placeholder="Enter starting point..." autocomplete="off">
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="toInput">Destination</label>
+                <div class="input-wrap">
+                  <svg class="field-icon" viewBox="0 0 24 24" fill="#E34C52" aria-hidden="true">
+                    <path d="M12 2.2a8 8 0 0 0-8 8c0 5.6 8 11.8 8 11.8s8-6.2 8-11.8a8 8 0 0 0-8-8Zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/>
+                  </svg>
+                  <input class="location-input" id="toInput" name="to" type="text"
+                    placeholder="Where to? Enter destination..." autocomplete="off">
+                </div>
+              </div>
+            </div>
+
+            <button class="swap-button" id="swapButton" type="button"
+              aria-label="Swap start location and destination" title="Swap locations">↑↓</button>
+          </div>
+
+          <button class="submit-button" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="6" cy="18" r="2"/>
+              <circle cx="18" cy="5" r="2"/>
+              <path d="M6 16v-3c0-3 2-4 5-4h2c3 0 5-1 5-2"/>
+              <path d="m13 15 3 3-3 3"/>
+            </svg>
+            <span>Find Best Route</span>
+          </button>
+        </form>
+      </section>
+
+      <section class="recent-section" aria-labelledby="recentHeading">
+        <div class="recent-heading-row">
+          <h2 class="recent-heading" id="recentHeading">Recent Searches</h2>
+        </div>
+        <div class="recent-list" id="recentList" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <a class="nav-link active" href="index.html" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3 10.7 12 3l9 7.7V21h-6v-6H9v6H3z"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a class="nav-link" href="route.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="6" cy="18" r="2"/>
+          <circle cx="18" cy="5" r="2"/>
+          <path d="M6 16v-3c0-3 2-4 5-4h2c3 0 5-1 5-2"/>
+          <path d="m13 15 3 3-3 3"/>
+        </svg>
+        <span>Routes</span>
+      </a>
+      <a class="nav-link" href="profile.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+        </svg>
+        <span>Profile</span>
+      </a>
+    </nav>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "vrsRecentSearches";
+      const form = document.getElementById("routeForm");
+      const fromInput = document.getElementById("fromInput");
+      const toInput = document.getElementById("toInput");
+      const swapButton = document.getElementById("swapButton");
+      const recentList = document.getElementById("recentList");
+
+      const sampleSearches = [
+        { from: "MG Road", to: "Indiranagar" },
+        { from: "", to: "Airport Terminal 1" },
+        { from: "", to: "Central Station" }
+      ];
+
+      function readRecentSearches() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          return Array.isArray(saved) ? saved : sampleSearches;
+        } catch {
+          return sampleSearches;
+        }
+      }
+
+      function saveRecentSearches(items) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 6)));
+        } catch {
+          // The page still works if browser storage is unavailable.
+        }
+      }
+
+      function historyIcon() {
+        return `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7"/>
+            <path d="M3 4v5h5"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>`;
+      }
+
+      function displayLabel(item) {
+        return item.from
+          ? `${item.from} to ${item.to}`
+          : item.to;
+      }
+
+      function renderRecentSearches() {
+        const items = readRecentSearches();
+        recentList.replaceChildren();
+
+        if (!items.length) {
+          const empty = document.createElement("p");
+          empty.className = "recent-empty";
+          empty.textContent = "Your recent searches will appear here.";
+          recentList.appendChild(empty);
+          return;
+        }
+
+        items.slice(0, 6).forEach((item) => {
+          if (!item || typeof item.to !== "string") return;
+
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "recent-item";
+          button.innerHTML = historyIcon();
+
+          const label = document.createElement("span");
+          label.textContent = displayLabel(item);
+          button.appendChild(label);
+
+          button.addEventListener("click", () => {
+            fromInput.value = item.from || "";
+            toInput.value = item.to || "";
+            if (!item.from) {
+              toInput.focus();
+            } else {
+              fromInput.focus();
+            }
+          });
+
+          recentList.appendChild(button);
+        });
+      }
+
+      swapButton.addEventListener("click", () => {
+        const oldFrom = fromInput.value;
+        fromInput.value = toInput.value;
+        toInput.value = oldFrom;
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        const from = fromInput.value.trim();
+        const to = toInput.value.trim();
+
+        const params = new URLSearchParams();
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+
+        if (from || to) {
+          const searches = readRecentSearches().filter((item) =>
+            !(item.from === from && item.to === to)
+          );
+          searches.unshift({ from, to });
+          saveRecentSearches(searches);
+        }
+
+        const query = params.toString();
+        window.location.href = query ? `route.html?${query}` : "route.html";
+      });
+
+      renderRecentSearches();
+    })();
+  </script>
+</body>
+</html>
